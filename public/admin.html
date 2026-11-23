@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin — GEEK ROOM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/panel.css">
+</head>
+<body>
+<div class="strip"></div>
+<div class="wrap" id="app"></div>
+<script src="/assets/panel.js"></script>
+<script>
+const { h, api, toast, form, modal, confirmBox, copy, avatar } = GRP;
+const app = document.getElementById('app');
+const S = { members: [], projects: [], events: [], regs: [], news: [], dates: [], social: [], settings: null, tab: 'members', pf: '', rEvent: '', rStatus: '', rQ: '', rView: 'list' };
+const fmtDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBA');
+
+async function boot() {
+  try { const me = await api('/api/auth/me'); if (me.admin) return shell(me.demo); } catch (e) { /* show login */ }
+  login();
+}
+
+function login() {
+  const err = h('p', { class: 'ferr', role: 'alert' });
+  const u = h('input', { type: 'text', autocomplete: 'username', value: '' }), p = h('input', { type: 'password', autocomplete: 'current-password' });
+  const f = h('form', { class: 'card', onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = '';
+    try { await api('/api/auth/admin', { method: 'POST', body: { username: u.value, password: p.value } }); boot(); } catch (ex) { err.textContent = ex.message; }
+  } },
+    h('label', { class: 'f' }, h('span', {}, 'Admin username'), u), h('label', { class: 'f' }, h('span', {}, 'Password'), p), err,
+    h('button', { class: 'btn pri', type: 'submit' }, 'Log in →'));
+  app.replaceChildren(h('div', { class: 'login' }, h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, 'ADMIN')), h('h1', { style: 'margin:1rem 0' }, 'Admin login'), f,
+    h('p', { class: 'muted', style: 'margin-top:1rem' }, h('a', { href: '/' }, '← Back to website'))));
+  u.focus();
+}
+
+async function load() {
+  const [m, p, e, s, rg, nw, dt, so] = await Promise.all([api('/api/admin/members'), api('/api/admin/projects'), api('/api/admin/events'), api('/api/admin/settings'),
+    api('/api/admin/registrations'), api('/api/admin/news'), api('/api/admin/dates'), api('/api/admin/social')]);
+  Object.assign(S, { members: m, projects: p, events: e, settings: s, regs: rg, news: nw, dates: dt, social: so });
+}
+
+async function shell(demo) {
+  try { await load(); } catch (e) { if (e.status === 401) return login(); toast(e.message, true); }
+  const tabs = [['members', 'Members'], ['projects', 'Projects'], ['events', 'Events'], ['regs', 'Registrations'], ['news', 'News'], ['dates', 'Calendar'], ['social', 'Instagram'], ['site', 'Site']];
+  const body = h('div', { id: 'tab' });
+  const bar = h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(S.tab === k), 'data-tab': k, onclick: async () => { S.tab = k; draw(); try { await load(); draw(); } catch (e) { toast(e.message, true); } } }, l)));
+  const draw = () => { bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab))); body.replaceChildren(({ members, projects, events, regs, news, dates, social, site })[S.tab]()); };
+  S.draw = draw;
+  app.replaceChildren(
+    h('div', { class: 'bar' }, h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, 'ADMIN')),
+      h('div', { class: 'row' }, demo ? h('span', { class: 'pill off', title: 'Nothing is saved in demo mode' }, 'Demo mode') : null,
+        h('a', { class: 'btn sm', href: '/', target: '_blank', rel: 'noopener' }, 'View site ↗'),
+        h('button', { class: 'btn sm', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: { role: 'admin' } }); login(); } }, 'Log out'))),
+    bar, body);
+  draw();
+}
+const refresh = async () => { await load(); S.draw(); };
+const mname = (id) => { const m = S.members.find((x) => x.id === id); return m ? m.display_name : 'Chapter'; };
+
+/* ---------------- credentials modal ---------------- */
+function showCreds(member, password, heading) {
+  const text = `Geek Room login\nUser ID: ${member.username}\nPassword: ${password}\nLog in at: ${location.origin}/member`;
+  return modal((close) => [h('h2', {}, heading), h('p', { class: 'muted' }, 'Share this with the member now. For security it is shown only once, and they must choose a new password at first login.'),
+    h('div', { class: 'cred', id: 'cred' }, 'User ID: ', h('b', {}, member.username), h('br'), 'Password: ', h('b', {}, password), h('br'), 'Login: ' + location.origin + '/member'),
+    h('div', { class: 'row' }, h('button', { class: 'btn pri', onclick: () => copy(text) }, 'Copy login details'), h('button', { class: 'btn', onclick: close }, 'Done'))]);
+}
+
+/* ---------------- members ---------------- */
+function members() {
+  const wrap = h('div');
+  wrap.append(h('div', { class: 'head' }, h('h2', {}, `Members (${S.members.length})`), h('button', { class: 'btn pri', id: 'new-member', onclick: newMember }, '+ New member')));
+  if (!S.members.length) { wrap.append(h('div', { class: 'card empty' }, 'No members yet. Create the first User ID.')); return wrap; }
+  wrap.append(h('div', { class: 'card', style: 'padding:0;overflow-x:auto' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Member', 'Role', 'Visible', 'Projects', ''].map((t, i) => h('th', { class: i > 1 && i < 4 ? 'hide' : '' }, t)))),
+    h('tbody', {}, S.members.map((m) => h('tr', { 'data-user': m.username },
+      h('td', {}, h('div', { class: 'who' }, avatar(m), h('div', {}, h('b', {}, m.display_name), h('small', {}, '@' + m.username)))),
+      h('td', {}, m.role),
+      h('td', { class: 'hide' }, h('span', { class: 'pill ' + (m.is_public ? 'on' : 'off') }, m.is_public ? 'Public' : 'Hidden')),
+      h('td', { class: 'hide' }, String(m.project_count)),
+      h('td', {}, h('div', { class: 'actions' },
+        h('a', { class: 'btn sm', href: '/m/' + m.username, target: '_blank', rel: 'noopener' }, 'View'),
+        h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editMember(m) }, 'Edit'),
+        h('button', { class: 'btn sm', 'data-act': 'reset', onclick: () => resetPw(m) }, 'Reset password'),
+        h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delMember(m) }, 'Delete')))))))));
+  return wrap;
+}
+const ROLE_OPTS = [['president', 'President'], ['vice_president', 'Vice President'], ['general_secretary', 'General Secretary'], ['technical', 'Technical Department'], ['designing', 'Designing Department'], ['social_media', 'Social Media Department'], ['editor', 'Editor']];
+const DEPT_ROLES = ['technical', 'designing', 'social_media'];
+const roleFields = (cur) => [
+  { k: 'pos', l: 'Role', t: 'select', req: true, opts: [['', 'Choose a role…'], ...ROLE_OPTS], onInput: (v, fm) => syncLevel(fm) },
+  { k: 'level', l: 'Level', t: 'select', opts: [['member', 'Member'], ['head', 'Head']], hint: 'Heads are shown on the home page next to the office bearers.' }];
+function syncLevel(fm) {
+  const p = fm.querySelector('[data-k=pos]'), l = fm.querySelector('[data-k=level]'); if (!p || !l) return;
+  const box = l.closest('label.f') || l.parentElement, on = DEPT_ROLES.includes(p.value);
+  box.style.display = on ? '' : 'none'; if (!on) l.value = 'member';
+}
+const roleBody = (v) => DEPT_ROLES.includes(v.pos) ? { member_type: v.level === 'head' ? 'head' : 'member', department: v.pos } : { member_type: v.pos, department: '' };
+const roleVals = (m) => m.department ? { pos: m.department, level: m.member_type } : { pos: m.member_type === 'member' ? '' : m.member_type, level: 'member' };
+const slug = (n) => n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 24);
+
+function newMember() {
+  form({ title: 'New member', submitLabel: 'Create User ID', note: 'This creates a login. A temporary password is generated for you to hand over.',
+    fields: [
+      { k: 'display_name', l: 'Full name', req: true, max: 60, onInput: (v, fm) => { const u = fm.querySelector('[data-k=username]'); if (u && !u.dataset.touched) u.value = slug(v); } },
+      { k: 'username', l: 'User ID', req: true, max: 24, hint: 'Used to log in and in the profile link (/m/user-id). 3–24 letters, numbers, . - _' },
+      ...roleFields()],
+    onSubmit: async (v) => {
+      const r = await api('/api/admin/members', { method: 'POST', body: { display_name: v.display_name, username: v.username, ...roleBody(v) } });
+      await refresh(); showCreds(r.member, r.password, 'Member created');
+    } });
+  document.querySelector('[data-k=username]').addEventListener('input', (e) => (e.target.dataset.touched = '1'));
+  const fm0 = document.querySelector('[data-k=pos]').closest('form') || document; syncLevel(fm0); document.querySelector('[data-k=pos]').addEventListener('change', () => syncLevel(fm0));
+}
+function editMember(m) {
+  form({ title: 'Edit ' + m.display_name, values: { ...m, ...roleVals(m) }, fields: [
+    { k: 'avatar_url', l: 'Profile picture', t: 'image', kind: 'avatar', member: m.id },
+    { k: 'display_name', l: 'Name', req: true, max: 60 },
+    { k: 'username', l: 'User ID', readonly: true, hint: 'The User ID cannot be changed. Create a new member if you need a different one.' },
+    ...roleFields(),
+    { k: 'bio', l: 'Bio', t: 'textarea', max: 600 },
+    { k: 'github', l: 'GitHub (username or link)' }, { k: 'linkedin', l: 'LinkedIn (link or in/handle)' },
+    { k: 'links', l: 'Other links', t: 'links', hint: 'One per line: Label | https://…' },
+    { k: 'sort_order', l: 'Order on the website', t: 'number', hint: 'Lower numbers come first' },
+    { k: 'is_public', l: 'Show on the public website', t: 'check' }],
+    onSubmit: async (v) => { const { username, pos, level, ...rest } = v; await api('/api/admin/members/' + m.id, { method: 'PATCH', body: { ...rest, ...(pos ? roleBody({ pos, level }) : {}) } }); toast('Member saved'); await refresh(); } });
+  const p = document.querySelector('[data-k=pos]'); if (p) { const fm = p.closest('form') || document; syncLevel(fm); p.addEventListener('change', () => syncLevel(fm)); }
+}
+async function resetPw(m) {
+  if (!(await confirmBox('Reset password?', `A new temporary password will be created for ${m.display_name}. Their current password stops working immediately.`, 'Reset'))) return;
+  try { const r = await api(`/api/admin/members/${m.id}/reset-password`, { method: 'POST', body: {} }); showCreds(m, r.password, 'New password'); } catch (e) { toast(e.message, true); }
+}
+async function delMember(m) {
+  if (!(await confirmBox('Delete member?', `${m.display_name} (@${m.username}), their login and all their projects will be permanently removed.`))) return;
+  try { await api('/api/admin/members/' + m.id, { method: 'DELETE' }); toast('Member deleted'); await refresh(); } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- projects ---------------- */
+function projects() {
+  const wrap = h('div');
+  const sel = h('select', { id: 'pfilter', style: 'width:auto', onchange: () => { S.pf = sel.value; S.draw(); } },
+    h('option', { value: '' }, 'All projects'), h('option', { value: 'club', selected: S.pf === 'club' }, 'Chapter projects'),
+    S.members.map((m) => h('option', { value: m.id, selected: S.pf === m.id }, m.display_name)));
+  sel.value = S.pf;
+  wrap.append(h('div', { class: 'head' }, h('h2', {}, 'Projects'), h('div', { class: 'row' }, sel, h('button', { class: 'btn pri', id: 'new-project', onclick: () => editProject() }, '+ New project'))));
+  const list = S.projects.filter((p) => !S.pf || (S.pf === 'club' ? !p.member_id : p.member_id === S.pf));
+  if (!list.length) { wrap.append(h('div', { class: 'card empty' }, 'No projects here yet.')); return wrap; }
+  wrap.append(h('p', { class: 'muted' }, 'Projects marked “On home page” appear in the website’s Projects section. Every member project always appears on that member’s profile.'),
+    h('div', { class: 'card', style: 'padding:0;overflow-x:auto' }, h('table', {},
+      h('thead', {}, h('tr', {}, ['', 'Project', 'Owner', 'Home page', ''].map((t, i) => h('th', { class: i === 2 ? 'hide' : '' }, t)))),
+      h('tbody', {}, list.map((p) => h('tr', { 'data-title': p.title },
+        h('td', {}, p.image_url ? h('img', { class: 'thumb', src: p.image_url, alt: '' }) : h('div', { class: 'thumb' })),
+        h('td', {}, h('b', {}, p.title), h('br'), h('small', { class: 'muted' }, (p.tags || []).join(' · '))),
+        h('td', { class: 'hide' }, mname(p.member_id)),
+        h('td', {}, h('span', { class: 'pill ' + (p.featured ? 'on' : 'off') }, p.featured ? 'On home page' : 'Profile only')),
+        h('td', {}, h('div', { class: 'actions' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editProject(p) }, 'Edit'),
+          h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delProject(p) }, 'Delete')))))))));
+  return wrap;
+}
+function editProject(p) {
+  const v = p || { featured: true, member_id: '', sort_order: (S.projects.length + 1) * 10 };
+  form({ title: p ? 'Edit project' : 'New project', values: { ...v, member_id: v.member_id || '' }, fields: [
+    { k: 'image_url', l: 'Cover image', t: 'image', kind: 'project', member: () => v.member_id || '' },
+    { k: 'title', l: 'Title', req: true, max: 80, hint: 'Tip: “Petit.OS” or “Null Room” will style the last part in orange on the website' },
+    { k: 'description', l: 'Description', t: 'textarea', max: 400 },
+    { k: 'tags', l: 'Tags', t: 'tags', hint: 'Comma separated, up to 6' },
+    { k: 'url', l: 'Live link' }, { k: 'repo_url', l: 'Code link (GitHub)' },
+    { k: 'member_id', l: 'Owner', t: 'select', opts: [['', 'Chapter (Geek Room)'], ...S.members.map((m) => [m.id, m.display_name])] },
+    { k: 'featured', l: 'Show on the home page', t: 'check' },
+    { k: 'sort_order', l: 'Order', t: 'number' }],
+    onSubmit: async (d) => {
+      d.member_id = d.member_id || null;
+      await api(p ? '/api/admin/projects/' + p.id : '/api/admin/projects', { method: p ? 'PATCH' : 'POST', body: d });
+      toast('Project saved'); await refresh();
+    } });
+}
+async function delProject(p) {
+  if (!(await confirmBox('Delete project?', `“${p.title}” will be permanently removed.`))) return;
+  try { await api('/api/admin/projects/' + p.id, { method: 'DELETE' }); toast('Project deleted'); await refresh(); } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- events ---------------- */
+const counts = (id) => { const r = S.regs.filter((x) => x.event_id === id); return { taken: r.filter((x) => x.status === 'registered' || x.status === 'attended').length, wait: r.filter((x) => x.status === 'waitlist').length }; };
+function events() {
+  const wrap = h('div');
+  wrap.append(h('div', { class: 'head' }, h('h2', {}, 'Events'), h('button', { class: 'btn pri', id: 'new-event', onclick: () => editEvent() }, '+ New event')));
+  if (!S.events.length) { wrap.append(h('div', { class: 'card empty' }, 'No events yet.')); return wrap; }
+  wrap.append(h('p', { class: 'muted' }, 'Turn on “Registration open” to let people sign up from the website. Past events move to the Past tab on the site by themselves.'),
+    h('div', { class: 'card', style: 'padding:0;overflow-x:auto' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Event', 'Date', 'Registration', 'Signed up', ''].map((t, i) => h('th', { class: i === 1 ? 'hide' : '' }, t)))),
+    h('tbody', {}, S.events.map((e) => { const c = counts(e.id); return h('tr', { 'data-title': e.title },
+      h('td', {}, h('b', {}, e.title), h('br'), h('small', { class: 'muted' }, [e.type, e.venue].filter(Boolean).join(' · '))),
+      h('td', { class: 'hide' }, fmtDate(e.event_date), e.start_time ? h('small', { class: 'muted', style: 'display:block' }, e.start_time) : null),
+      h('td', {}, h('span', { class: 'pill ' + (e.registration_open ? 'on' : 'off') }, e.registration_open ? 'Open' : 'Off'), e.team_max > 1 ? h('small', { class: 'muted', style: 'display:block' }, 'Teams of up to ' + e.team_max) : null),
+      h('td', {}, h('button', { class: 'btn sm', onclick: () => { S.rEvent = e.id; S.tab = 'regs'; document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === 'regs'))); S.draw(); } }, `${c.taken}${e.capacity ? ' / ' + e.capacity : ''}${c.wait ? ' (+' + c.wait + ' waiting)' : ''}`)),
+      h('td', {}, h('div', { class: 'actions' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editEvent(e) }, 'Edit'),
+        h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delEvent(e) }, 'Delete')))); })))));
+  return wrap;
+}
+function editEvent(e) {
+  form({ title: e ? 'Edit event' : 'New event', values: e || { sort_order: (S.events.length + 1) * 10, team_max: 1 }, fields: [
+    { k: 'title', l: 'Event name', req: true, max: 80 }, { k: 'type', l: 'Type', ph: 'Hackathon, Workshop…', max: 30 },
+    { k: 'event_date', l: 'Date', t: 'date' }, { k: 'start_time', l: 'Time', ph: '10:00 AM', max: 30 },
+    { k: 'venue', l: 'Venue', ph: 'Main Lab, BVIMR', max: 100 },
+    { k: 'description', l: 'About this event', t: 'textarea', max: 1200, hint: 'Shown in the event details and the registration form' },
+    { k: 'registration_open', l: 'Registration open (people can sign up on the website)', t: 'check' },
+    { k: 'capacity', l: 'Spots', t: 'number', hint: 'Leave empty for unlimited. When full, new sign-ups join a waitlist and move up automatically if someone cancels.' },
+    { k: 'reg_deadline', l: 'Last day to register', t: 'date', hint: 'Optional. Defaults to the event day.' },
+    { k: 'team_max', l: 'Team size', t: 'number', hint: '1 = individuals. 2 or more = people register as a team of up to this many.' },
+    { k: 'sort_order', l: 'Order (when dates are equal)', t: 'number' }],
+    onSubmit: async (d) => { d.team_max = d.team_max || 1; await api(e ? '/api/admin/events/' + e.id : '/api/admin/events', { method: e ? 'PATCH' : 'POST', body: d }); toast('Event saved'); await refresh(); } });
+}
+async function delEvent(e) {
+  const c = counts(e.id);
+  if (!(await confirmBox('Delete event?', `“${e.title}” will be removed from the website${c.taken + c.wait ? ` together with its ${c.taken + c.wait} registration${c.taken + c.wait === 1 ? '' : 's'}` : ''}. Export the CSV first if you need a record.`))) return;
+  try { await api('/api/admin/events/' + e.id, { method: 'DELETE' }); toast('Event deleted'); await refresh(); } catch (x) { toast(x.message, true); }
+}
+
+/* ---------------- registrations + teams ---------------- */
+const ST = { registered: 'Registered', waitlist: 'Waitlist', attended: 'Attended', cancelled: 'Cancelled' };
+const stClass = (s) => (s === 'registered' || s === 'attended' ? 'on' : 'off');
+const fmtDT = (d) => new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+function regs() {
+  const wrap = h('div');
+  const evSel = h('select', { id: 'rfilter', style: 'width:auto', onchange: () => { S.rEvent = evSel.value; S.draw(); } },
+    h('option', { value: '' }, 'All events'), S.events.map((e) => h('option', { value: e.id }, e.title)));
+  evSel.value = S.rEvent;
+  const stSel = h('select', { id: 'rstatus', style: 'width:auto', onchange: () => { S.rStatus = stSel.value; S.draw(); } },
+    h('option', { value: '' }, 'Any status'), Object.entries(ST).map(([k, v]) => h('option', { value: k }, v)));
+  stSel.value = S.rStatus;
+  const q = h('input', { type: 'text', id: 'rq', placeholder: 'Search name, email, team…', style: 'width:220px', value: S.rQ });
+  q.addEventListener('input', () => { S.rQ = q.value; clearTimeout(q._t); q._t = setTimeout(() => { S.draw(); const n = document.getElementById('rq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
+  const csv = '/api/admin/registrations.csv' + (S.rEvent ? '?event=' + S.rEvent : '');
+  wrap.append(h('div', { class: 'head' }, h('h2', {}, 'Registrations'), h('div', { class: 'row' },
+    h('button', { class: 'btn sm' + (S.rView === 'list' ? ' pri' : ''), id: 'view-list', onclick: () => { S.rView = 'list'; S.draw(); } }, 'List'),
+    h('button', { class: 'btn sm' + (S.rView === 'teams' ? ' pri' : ''), id: 'view-teams', onclick: () => { S.rView = 'teams'; S.draw(); } }, 'Teams'),
+    h('a', { class: 'btn sm', id: 'export-csv', href: csv }, 'Export CSV ↓'))));
+  wrap.append(h('div', { class: 'row', style: 'margin-bottom:1rem' }, evSel, stSel, q));
+
+  const ev = S.events.find((e) => e.id === S.rEvent);
+  if (ev) {
+    const c = counts(ev.id), teams = new Set(S.regs.filter((r) => r.event_id === ev.id && r.status !== 'cancelled' && r.team_name).map((r) => r.team_name.toLowerCase())).size;
+    const stat = (n, l) => h('div', { class: 'card', style: 'padding:.8rem 1rem' }, h('b', { style: 'font:900 1.6rem var(--d)' }, String(n)), h('small', { class: 'muted', style: 'display:block' }, l));
+    wrap.append(h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.7rem;margin-bottom:1rem' },
+      stat(ev.capacity ? `${c.taken} / ${ev.capacity}` : c.taken, 'Spots taken'), stat(c.wait, 'Waitlist'),
+      stat(S.regs.filter((r) => r.event_id === ev.id && r.status === 'attended').length, 'Attended'), ev.team_max > 1 ? stat(teams, 'Teams') : null));
+  }
+
+  const needle = S.rQ.trim().toLowerCase();
+  const list = S.regs.filter((r) => (!S.rEvent || r.event_id === S.rEvent) && (!S.rStatus || r.status === S.rStatus)
+    && (!needle || [r.name, r.email, r.team_name, r.enrollment, r.phone, (r.team_members || []).map((t) => t.name).join(' ')].join(' ').toLowerCase().includes(needle)));
+  if (!list.length) { wrap.append(h('div', { class: 'card empty' }, S.regs.length ? 'No registrations match these filters.' : 'No registrations yet. They appear here as soon as people sign up on the website.')); return wrap; }
+  wrap.append(S.rView === 'teams' ? teamsView(list) : listView(list));
+  return wrap;
+}
+function statusSelect(r) {
+  const sel = h('select', { class: 'stsel', 'data-act': 'status', 'aria-label': 'Status', style: 'width:auto;padding:.3rem .4rem;font-size:.72rem', onchange: async () => {
+    try { await api('/api/admin/registrations/' + r.id, { method: 'PATCH', body: { status: sel.value } }); toast('Status updated'); await refresh(); } catch (e) { toast(e.message, true); sel.value = r.status; }
+  } }, Object.entries(ST).map(([k, v]) => h('option', { value: k }, v)));
+  sel.value = r.status; return sel;
+}
+function listView(list) {
+  return h('div', { class: 'card', style: 'padding:0;overflow-x:auto' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Person', !S.rEvent ? 'Event' : null, 'Team', 'Status', 'Signed up', ''].filter((x) => x !== null).map((t, i) => h('th', { class: t === 'Signed up' ? 'hide' : '' }, t)))),
+    h('tbody', {}, list.map((r) => h('tr', { 'data-name': r.name, class: r.status === 'cancelled' ? 'muted' : '' },
+      h('td', {}, h('b', {}, r.name), r.member_id ? h('span', { class: 'pill on', style: 'margin-left:.5rem' }, 'Member') : null, h('br'), h('small', { class: 'muted' }, [r.email, r.phone].filter(Boolean).join(' · ')),
+        r.enrollment || r.course ? h('small', { class: 'muted', style: 'display:block' }, [r.enrollment, r.course].filter(Boolean).join(' · ')) : null),
+      !S.rEvent ? h('td', {}, r.event_title) : null,
+      h('td', {}, r.team_name ? [h('b', {}, r.team_name), (r.team_members || []).length ? h('small', { class: 'muted', style: 'display:block' }, '+ ' + r.team_members.map((t) => t.name).join(', ')) : null] : '—'),
+      h('td', {}, statusSelect(r)),
+      h('td', { class: 'hide' }, h('small', {}, fmtDT(r.created_at))),
+      h('td', {}, h('div', { class: 'actions' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editReg(r) }, 'Edit'),
+        h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delReg(r) }, 'Remove'))))))));
+}
+function teamsView(list) {
+  const groups = new Map();
+  for (const r of list) {
+    const key = r.event_id + '|' + (r.team_name ? r.team_name.toLowerCase() : '');
+    if (!groups.has(key)) groups.set(key, { event: r.event_title, name: r.team_name, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  const teams = [...groups.values()].filter((g) => g.name), solo = [...groups.values()].filter((g) => !g.name).flatMap((g) => g.rows.map((r) => ({ ...r })));
+  const out = h('div');
+  if (!teams.length) out.append(h('div', { class: 'card empty' }, 'No teams here. Teams appear for events where the team size is 2 or more.'));
+  out.append(h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem' }, teams.map((g) => {
+    const lead = g.rows[0];
+    return h('div', { class: 'card', 'data-team': g.name },
+      h('div', { class: 'head', style: 'margin-bottom:.4rem' }, h('b', { style: 'font:900 1.2rem var(--d);text-transform:uppercase' }, g.name), statusSelect(lead)),
+      !S.rEvent ? h('small', { class: 'muted' }, g.event) : null,
+      h('p', { style: 'margin:.6rem 0 .2rem' }, h('b', {}, lead.name), ' (lead)', h('br'), h('small', { class: 'muted' }, [lead.email, lead.phone].filter(Boolean).join(' · '))),
+      ...(lead.team_members || []).map((t) => h('p', { style: 'margin:.2rem 0' }, t.name, t.email ? h('small', { class: 'muted' }, '  ' + t.email) : null)),
+      g.rows.length > 1 ? h('p', { class: 'ferr' }, `${g.rows.length} sign-ups share this team name. Check for duplicates.`) : null,
+      h('div', { class: 'actions', style: 'justify-content:flex-start;margin-top:.8rem' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editReg(lead) }, 'Edit team'),
+        h('button', { class: 'btn sm dng', onclick: () => delReg(lead) }, 'Remove')));
+  })));
+  if (solo.length) out.append(h('h2', { style: 'font-size:1.1rem;margin:1.5rem 0 .6rem' }, `Individuals (${solo.length})`), listView(solo));
+  return out;
+}
+function editReg(r) {
+  form({ title: 'Edit registration', values: { ...r, team_members: (r.team_members || []).map((t) => ({ label: t.name, url: t.email || '' })) }, note: `${r.name} · ${r.email} · ${r.event_title}`, fields: [
+    { k: 'status', l: 'Status', t: 'select', opts: Object.entries(ST) },
+    { k: 'team_name', l: 'Team name', max: 50 },
+    { k: 'team_members', l: 'Teammates', t: 'links', ph: 'Asha Rao | asha@example.com\nVikram Singh', hint: 'One per line: Name | email (the email is optional)' },
+    { k: 'phone', l: 'Phone', max: 20 },
+    { k: 'admin_note', l: 'Private note (only admins see this)', t: 'textarea', max: 300 }],
+    onSubmit: async (v) => {
+      const tm = (v.team_members || []).map((t) => ({ name: t.label || t.url.replace(/^https?:\/\//, ''), email: t.label ? t.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '' }));
+      await api('/api/admin/registrations/' + r.id, { method: 'PATCH', body: { status: v.status, team_name: v.team_name, team_members: tm, phone: v.phone, admin_note: v.admin_note } });
+      toast('Saved'); await refresh();
+    } });
+}
+async function delReg(r) {
+  if (!(await confirmBox('Remove registration?', `${r.name} will be removed from “${r.event_title}”. If there is a waitlist, the next person moves up. To keep a record instead, set the status to Cancelled.`, 'Remove'))) return;
+  try { await api('/api/admin/registrations/' + r.id, { method: 'DELETE' }); toast('Removed'); await refresh(); } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- news ---------------- */
+function simpleList({ title, items, cols, row, add, empty, note }) {
+  const wrap = h('div');
+  wrap.append(h('div', { class: 'head' }, h('h2', {}, title), add));
+  if (note) wrap.append(h('p', { class: 'muted' }, note));
+  if (!items.length) { wrap.append(h('div', { class: 'card empty' }, empty)); return wrap; }
+  wrap.append(h('div', { class: 'card', style: 'padding:0;overflow-x:auto' }, h('table', {}, h('thead', {}, h('tr', {}, cols.map((t) => h('th', {}, t)))), h('tbody', {}, items.map(row)))));
+  return wrap;
+}
+const rowActions = (edit, del) => h('td', {}, h('div', { class: 'actions' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: edit }, 'Edit'), h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: del }, 'Delete')));
+function news() {
+  return simpleList({ title: 'News', items: S.news, cols: ['Headline', 'Status', 'Posted', ''], empty: 'No news yet.', note: 'The newest published item appears on the home page, in the big card, whenever no event has registration open. Open registrations always take that spot.',
+    add: h('button', { class: 'btn pri', id: 'new-news', onclick: () => editNews() }, '+ New update'),
+    row: (n) => h('tr', { 'data-title': n.title }, h('td', {}, h('b', {}, n.title), n.body ? h('small', { class: 'muted', style: 'display:block' }, n.body.slice(0, 90)) : null),
+      h('td', {}, h('span', { class: 'pill ' + (n.published ? 'on' : 'off') }, n.published ? 'Published' : 'Draft')), h('td', {}, fmtDT(n.created_at)), rowActions(() => editNews(n), () => delNews(n))) });
+}
+function editNews(n) {
+  form({ title: n ? 'Edit update' : 'New update', values: n || { published: true }, fields: [
+    { k: 'title', l: 'Headline', req: true, max: 100 }, { k: 'body', l: 'Short text', t: 'textarea', max: 400, hint: 'Up to 400 characters' },
+    { k: 'link_url', l: 'Link (optional)', ph: 'https://…' }, { k: 'link_label', l: 'Link text', ph: 'Read more', max: 30 },
+    { k: 'published', l: 'Published', t: 'check' }],
+    onSubmit: async (d) => { await api(n ? '/api/admin/news/' + n.id : '/api/admin/news', { method: n ? 'PATCH' : 'POST', body: d }); toast('Saved'); await refresh(); } });
+}
+async function delNews(n) {
+  if (!(await confirmBox('Delete update?', `“${n.title}” will be removed.`))) return;
+  try { await api('/api/admin/news/' + n.id, { method: 'DELETE' }); toast('Deleted'); await refresh(); } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- calendar (important dates) ---------------- */
+function dates() {
+  return simpleList({ title: 'Calendar', items: S.dates, cols: ['Date', 'What', 'Type', ''], empty: 'No important dates yet.', note: 'Events appear on the website calendar by themselves. Add other dates here: deadlines, exams, holidays, openings.',
+    add: h('button', { class: 'btn pri', id: 'new-date', onclick: () => editDate() }, '+ New date'),
+    row: (d) => h('tr', { 'data-title': d.title }, h('td', {}, fmtDate(d.date_on)), h('td', {}, h('b', {}, d.title), d.note ? h('small', { class: 'muted', style: 'display:block' }, d.note) : null), h('td', {}, d.kind), rowActions(() => editDate(d), () => delDate(d))) });
+}
+function editDate(d) {
+  form({ title: d ? 'Edit date' : 'New important date', values: d || { kind: 'Deadline' }, fields: [
+    { k: 'title', l: 'What happens', req: true, max: 80 }, { k: 'date_on', l: 'Date', t: 'date', req: true },
+    { k: 'kind', l: 'Type', ph: 'Deadline, Campus, Holiday…', max: 20 }, { k: 'note', l: 'Note', t: 'textarea', max: 200 }],
+    onSubmit: async (v) => { await api(d ? '/api/admin/dates/' + d.id : '/api/admin/dates', { method: d ? 'PATCH' : 'POST', body: v }); toast('Saved'); await refresh(); } });
+}
+async function delDate(d) {
+  if (!(await confirmBox('Delete date?', `“${d.title}” will be removed from the calendar.`))) return;
+  try { await api('/api/admin/dates/' + d.id, { method: 'DELETE' }); toast('Deleted'); await refresh(); } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- instagram ---------------- */
+function social() {
+  return simpleList({ title: 'Instagram', items: S.social, cols: ['', 'Post', 'Type', ''], empty: 'No posts yet. Paste the link of an Instagram post or reel to add it.',
+    note: 'Paste the link of any public post or reel from your Instagram page. Visitors watch it inside the site. Instagram does not let websites fetch cover pictures, so upload one yourself (a screenshot of the first frame works) or a plain card is shown.',
+    add: h('button', { class: 'btn pri', id: 'new-social', onclick: () => editSocial() }, '+ Add post or reel'),
+    row: (p) => h('tr', { 'data-title': p.caption || p.code }, h('td', {}, p.cover_url ? h('img', { class: 'thumb', src: p.cover_url, alt: '' }) : h('div', { class: 'thumb' })),
+      h('td', {}, h('b', {}, p.caption || '(no caption)'), h('br'), h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.url.replace('https://www.', ''))), h('td', {}, p.kind === 'reel' ? 'Reel' : 'Post'), rowActions(() => editSocial(p), () => delSocial(p))) });
+}
+function editSocial(p) {
+  form({ title: p ? 'Edit post' : 'Add post or reel', values: p || { sort_order: (S.social.length + 1) * 10 }, fields: [
+    { k: 'url', l: 'Instagram link', req: true, ph: 'https://www.instagram.com/reel/…', hint: 'Works with /p/ posts and /reel/ videos from public accounts' },
+    { k: 'caption', l: 'Caption on the site', max: 140 },
+    { k: 'cover_url', l: 'Cover picture', t: 'image', kind: 'project' },
+    { k: 'sort_order', l: 'Order', t: 'number', hint: 'Lower numbers come first' }],
+    onSubmit: async (v) => { await api(p ? '/api/admin/social/' + p.id : '/api/admin/social', { method: p ? 'PATCH' : 'POST', body: v }); toast('Saved'); await refresh(); } });
+}
+async function delSocial(p) {
+  if (!(await confirmBox('Remove post?', 'It will disappear from the website. The Instagram post itself is not touched.', 'Remove'))) return;
+  try { await api('/api/admin/social/' + p.id, { method: 'DELETE' }); toast('Removed'); await refresh(); } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- site ---------------- */
+function site() {
+  const st = S.settings.stats;
+  const inp = (k) => h('input', { type: 'number', min: 0, value: st[k], id: 'st-' + k });
+  const err = h('p', { class: 'ferr' }), herr = h('p', { class: 'ferr' });
+  const handle = h('input', { type: 'text', id: 'ig-handle', placeholder: 'geekroom.bvimr', maxlength: 40, value: (S.settings.social && S.settings.social.handle) || '' });
+  return h('div', {}, h('div', { class: 'head' }, h('h2', {}, 'Site')),
+    h('form', { class: 'card', onsubmit: async (e) => {
+      e.preventDefault();
+      try { await api('/api/admin/settings', { method: 'PUT', body: { stats: { members: +inp('members').value, events: +inp('events').value, projects: +inp('projects').value } } }); toast('Saved'); await refresh(); } catch (x) { err.textContent = x.message; }
+    } },
+      h('p', { class: 'muted' }, 'The three big counters in the About section (shown as “120+”). Edit them any time.'),
+      h('div', { class: 'grid2' }, h('label', { class: 'f' }, h('span', {}, 'Members'), inp('members')), h('label', { class: 'f' }, h('span', {}, 'Events'), inp('events'))),
+      h('label', { class: 'f', style: 'max-width:50%' }, h('span', {}, 'Projects'), inp('projects')), err,
+      h('button', { class: 'btn pri', type: 'submit' }, 'Save counters')),
+    h('form', { class: 'card', style: 'margin-top:1rem', onsubmit: async (e) => {
+      e.preventDefault();
+      try { await api('/api/admin/settings', { method: 'PUT', body: { social: { handle: handle.value } } }); toast('Saved'); await refresh(); } catch (x) { herr.textContent = x.message; }
+    } }, h('p', { class: 'muted' }, 'Your Instagram username. Used for the “Follow” button above the feed.'),
+      h('label', { class: 'f', style: 'max-width:50%' }, h('span', {}, 'Instagram handle'), handle), herr, h('button', { class: 'btn pri', type: 'submit' }, 'Save handle')));
+}
+boot();
+</script>
+</body>
+</html>
