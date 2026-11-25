@@ -127,6 +127,7 @@
         e.preventDefault(); err.textContent = ''; okBox.replaceChildren(); submit.disabled = true;
         try {
 <<<<<<< HEAD
+<<<<<<< HEAD
           if (mode === 'signup') {
             await api('/api/auth/signup', { method: 'POST', body: { name: name.value, email: email.value, password: pw.value } });
             mm.close(); await load(); toast('Account created. You are signed in.'); if (then) then();
@@ -143,6 +144,11 @@
             else { mm.close(); await load(); toast('Account created. You are signed in.'); if (then) then(); }
 >>>>>>> origin/main
 >>>>>>> origin/main
+=======
+          if (mode === 'signup') {
+            await api('/api/auth/signup', { method: 'POST', body: { name: name.value, email: email.value, password: pw.value } });
+            mm.close(); await load(); toast('Account created. You are signed in.'); if (then) then();
+>>>>>>> 5616128 (ai_chat_bot)
           } else {
             await api('/api/auth/login', { method: 'POST', body: { email: email.value, password: pw.value } });
             mm.close(); await load(); toast('Signed in'); if (then) then();
@@ -153,9 +159,12 @@
         mode === 'signup' ? el('label', { class: 'gx-f' }, el('span', {}, 'Your name'), name) : null,
         el('label', { class: 'gx-f' }, el('span', {}, 'Email'), email),
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 <<<<<<< HEAD
 >>>>>>> origin/main
+=======
+>>>>>>> 5616128 (ai_chat_bot)
         el('label', { class: 'gx-f' }, el('span', {}, 'Password'), pw, mode === 'signup' ? el('small', {}, 'At least 8 characters') : null),
         err, okBox, submit);
       submit.textContent = mode === 'signup' ? 'Create account' : 'Log in';
@@ -167,6 +176,7 @@
         tabs,
         f,
         mode === 'login' ? el('p', { class: 'note', style: 'margin:1rem 0 0' }, 'Forgot your password? Ask a Geek Room admin to reset it for you.') : null,
+<<<<<<< HEAD
 <<<<<<< HEAD
 =======
 =======
@@ -185,6 +195,8 @@
         mode === 'forgot' ? el('p', { style: 'margin:1rem 0 0' }, el('button', { class: 'gx-link', type: 'button', onclick: () => { mode = 'login'; mm.set(build(mm)); } }, '← Back to log in')) : null,
 >>>>>>> origin/main
 >>>>>>> origin/main
+=======
+>>>>>>> 5616128 (ai_chat_bot)
         el('p', { class: 'note' }, 'Club member? Log in via the ', el('a', { href: '/member', class: 'gx-link' }, 'member panel'), ' and register there.'),
       ];
     };
@@ -206,9 +218,12 @@
     } catch (e) { m.set(el('h2', {}, 'My registrations'), el('p', { class: 'gx-err' }, e.message)); }
   }
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 <<<<<<< HEAD
 >>>>>>> origin/main
+=======
+>>>>>>> 5616128 (ai_chat_bot)
   function openPassword() {
     modal((mm) => {
       const err = el('p', { class: 'gx-err', role: 'alert' });
@@ -222,10 +237,13 @@
     }, { label: 'Change password' });
   }
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 =======
 >>>>>>> origin/main
 >>>>>>> origin/main
+=======
+>>>>>>> 5616128 (ai_chat_bot)
   function openAccount() {
     const w = who();
     if (!w) return openAuth({});
@@ -234,6 +252,7 @@
         el('button', { class: 'gx-btn', type: 'button', onclick: () => { mm.close(); openMine(); } }, 'My registrations'),
         w.kind === 'member' ? el('a', { class: 'gx-btn ghost', href: '/member' }, 'Member panel') : null,
 <<<<<<< HEAD
+<<<<<<< HEAD
         w.kind === 'user' ? el('button', { class: 'gx-btn ghost', type: 'button', onclick: () => { mm.close(); openPassword(); } }, 'Change password') : null,
 =======
 <<<<<<< HEAD
@@ -241,6 +260,9 @@
 =======
 >>>>>>> origin/main
 >>>>>>> origin/main
+=======
+        w.kind === 'user' ? el('button', { class: 'gx-btn ghost', type: 'button', onclick: () => { mm.close(); openPassword(); } }, 'Change password') : null,
+>>>>>>> 5616128 (ai_chat_bot)
         el('button', { class: 'gx-btn ghost', type: 'button', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }); mm.close(); S.mine = {}; await load(); toast('Signed out'); } }, 'Log out'))], { label: 'Your account' });
   }
   function renderAcct() {
@@ -385,6 +407,10 @@
           ev.team_max > 1 ? [el('dt', {}, 'Teams'), el('dd', {}, `Up to ${ev.team_max} people`)] : null,
           ev.state === 'open' && ev.deadline ? [el('dt', {}, 'Register by'), el('dd', {}, longDate(ev.deadline))] : null),
         ev.description ? el('p', { class: 'desc' }, ev.description) : null,
+<<<<<<< HEAD
+=======
+        ev.recap ? [el('h3', { style: 'margin:1rem 0 .3rem;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase' }, 'Recap'), el('p', { class: 'desc', style: 'white-space:pre-line' }, ev.recap)] : null,
+>>>>>>> 5616128 (ai_chat_bot)
         msg ? el('div', { class: 'gx-ok' + (mine === 'waitlist' ? ' wait' : '') }, msg) : null, acts];
     }, { label: ev.title });
   }
@@ -630,12 +656,15 @@
     wireFeed(); scrollFx(); revealAll(); cursorLife();
     const q = new URLSearchParams(location.search);
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 <<<<<<< HEAD
 =======
     if (q.get('auth') === 'google-off') { toast('Google sign-in is not set up on this server yet.'); history.replaceState(null, '', location.pathname); }
 >>>>>>> origin/main
 >>>>>>> origin/main
+=======
+>>>>>>> 5616128 (ai_chat_bot)
     load();
     // keep spot counts fresh while the page stays open
     setInterval(() => { if (!D.hidden && !locks) load(); }, 60000);

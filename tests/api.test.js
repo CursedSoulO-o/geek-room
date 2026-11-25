@@ -256,3 +256,26 @@ test('first start without ADMIN_PASSWORD or SESSION_SECRET, empty site', async (
   assert.doesNotMatch(srv.log, /ADMIN_PASSWORD is not set/, 'generated password is not shown again');
   assert.equal((await client(srv.base).post('/api/auth/admin', { username: 'admin', password: pw })).status, 200, 'same password after restart');
 });
+<<<<<<< HEAD
+=======
+
+test('port handling: busy default port moves on; busy explicit PORT fails clearly', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'geekroom-test3-'));
+  const blocker = net.createServer().listen(3210, '0.0.0.0');
+  await new Promise((r) => blocker.once('listening', r));
+  const run = (env) => new Promise((resolve) => {
+    const c = spawn(process.execPath, ['--no-warnings', path.join(ROOT, 'server.js')], { env: { PATH: process.env.PATH, DATA_DIR: d, BACKUP_DIR: 'off', SEED_SAMPLE: 'off', ...env }, cwd: ROOT });
+    let log = ''; c.stdout.on('data', (x) => { log += x; }); c.stderr.on('data', (x) => { log += x; });
+    c.once('exit', (code) => resolve({ code, log }));
+    setTimeout(() => { if (c.exitCode === null) { resolve({ code: null, log, stop: () => c.kill('SIGTERM') }); } }, 3000);
+  });
+  try {
+    const a = await run({});
+    assert.equal(a.code, null, a.log); assert.match(a.log, /3210 is busy, trying 3211/); assert.match(a.log, /listening on 0\.0\.0\.0:3211/); assert.match(a.log, /Set PORT=3211/);
+    assert.equal((await fetch('http://127.0.0.1:3211/health')).status, 200); a.stop();
+    await sleep(500);
+    const b = await run({ PORT: '3210' });
+    assert.equal(b.code, 1); assert.match(b.log, /Port 3210 is already in use by another app/);
+  } finally { blocker.close(); fs.rmSync(d, { recursive: true, force: true }); }
+});
+>>>>>>> 5616128 (ai_chat_bot)
