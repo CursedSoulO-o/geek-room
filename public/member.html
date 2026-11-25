@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Member panel — GEEK ROOM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/panel.css">
+</head>
+<body>
+<div class="strip"></div>
+<div class="wrap" id="app"></div>
+<script src="/assets/panel.js"></script>
+<script>
+const { h, api, toast, form, confirmBox, avatar } = GRP;
+const app = document.getElementById('app');
+const brand = (t) => h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, t));
+let me = null, projects = [], evs = [], evMine = {};
+
+async function boot() {
+  try {
+    const r = await api('/api/auth/me');
+    if (r.member) { me = r.member; return r.member.must_change ? forcePassword() : panel(); }
+  } catch (e) { /* login */ }
+  login();
+}
+
+function login() {
+  const err = h('p', { class: 'ferr', role: 'alert' });
+  const u = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' }), p = h('input', { type: 'password', autocomplete: 'current-password' });
+  const f = h('form', { class: 'card', onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = '';
+    try { await api('/api/auth/member', { method: 'POST', body: { username: u.value, password: p.value } }); boot(); } catch (ex) { err.textContent = ex.message; }
+  } }, h('label', { class: 'f' }, h('span', {}, 'User ID'), u), h('label', { class: 'f' }, h('span', {}, 'Password'), p), err, h('button', { class: 'btn pri', type: 'submit' }, 'Log in →'));
+  app.replaceChildren(h('div', { class: 'login' }, brand('MEMBER'), h('h1', { style: 'margin:1rem 0' }, 'Member login'), f,
+    h('p', { class: 'muted', style: 'margin-top:1rem' }, 'Your User ID and first password come from the Geek Room admin.'),
+    h('p', { class: 'muted' }, h('a', { href: '/' }, '← Back to website'))));
+  u.focus();
+}
+
+function forcePassword() {
+  const err = h('p', { class: 'ferr', role: 'alert' });
+  const cur = h('input', { type: 'password', autocomplete: 'current-password' }), n1 = h('input', { type: 'password', autocomplete: 'new-password' }), n2 = h('input', { type: 'password', autocomplete: 'new-password' });
+  const f = h('form', { class: 'card', onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = '';
+    if (n1.value !== n2.value) return (err.textContent = 'The new passwords do not match');
+    try { await api('/api/me/password', { method: 'POST', body: { current: cur.value, next: n1.value } }); toast('Password updated'); boot(); } catch (ex) { err.textContent = ex.message; }
+  } }, h('label', { class: 'f' }, h('span', {}, 'Temporary password (from admin)'), cur),
+    h('label', { class: 'f' }, h('span', {}, 'New password'), n1, h('small', {}, 'At least 8 characters')), h('label', { class: 'f' }, h('span', {}, 'Repeat new password'), n2), err,
+    h('button', { class: 'btn pri', type: 'submit' }, 'Set password & continue'));
+  app.replaceChildren(h('div', { class: 'login' }, brand('MEMBER'), h('h1', { style: 'margin:1rem 0' }, `Welcome, ${me.display_name.split(' ')[0]}`),
+    h('p', { class: 'muted' }, 'Before you continue, choose your own password.'), f));
+  cur.focus();
+}
+
+async function panel() {
+  try { const r = await api('/api/events'); evs = r.events; evMine = r.mine || {}; } catch (e) { evs = []; evMine = {}; }
+  try { projects = await api('/api/me/projects'); } catch (e) { if (e.status === 401) return login(); if (e.code === 'password_change_required') return forcePassword(); toast(e.message, true); }
+  const wrap = h('div');
+  wrap.append(
+    h('div', { class: 'bar' }, brand('MEMBER'), h('div', { class: 'row' },
+      h('a', { class: 'btn sm', id: 'view-profile', href: '/m/' + me.username, target: '_blank', rel: 'noopener' }, 'View my public profile ↗'),
+      h('button', { class: 'btn sm', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: { role: 'member' } }); me = null; login(); } }, 'Log out'))),
+    profileCard(), eventsCard(), projectsCard(), passwordCard());
+  app.replaceChildren(wrap);
+}
+
+function profileCard() {
+  const links = [me.github && ['GitHub', me.github], me.linkedin && ['LinkedIn', me.linkedin], ...(me.links || []).map((l) => [l.label, l.url])].filter(Boolean);
+  return h('section', { class: 'card', style: 'margin-bottom:1.5rem', id: 'profile' },
+    h('div', { class: 'profile-top' }, avatar(me, 'big'), h('div', {}, h('div', { class: 'ptitle', id: 'p-name' }, me.display_name),
+      h('div', { class: 'muted' }, `@${me.username} · ${me.role}`))),
+    h('p', { class: me.bio ? '' : 'muted', style: 'white-space:pre-line' }, me.bio || 'You haven’t written a bio yet.'),
+    links.length ? h('p', {}, links.map(([l, u]) => [h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, l), '  '])) : null,
+    h('button', { class: 'btn pri', id: 'edit-profile', onclick: editProfile }, 'Edit profile'));
+}
+function eventsCard() {
+  const mine = evMine;
+  const list = evs.filter((e) => e.state !== 'past' && e.state !== 'none');
+  const when = (e) => [e.date, e.time, e.venue].filter(Boolean).join('  /  ');
+  const c = h('section', { class: 'card', style: 'margin-bottom:1.5rem', id: 'events' }, h('h2', { style: 'margin-bottom:1rem' }, 'Events'));
+  if (!list.length) { c.append(h('p', { class: 'muted' }, 'No events are open for registration right now.')); return c; }
+  c.append(h('div', { style: 'overflow-x:auto' }, h('table', {}, h('tbody', {}, list.map((e) => h('tr', { 'data-title': e.title },
+    h('td', {}, h('b', {}, e.title), h('div', { class: 'muted' }, when(e))),
+    h('td', {}, mine[e.id] ? (mine[e.id] === 'waitlist' ? 'Waitlist' : 'Registered') : e.state === 'full' ? 'Full' : e.state === 'closed' ? 'Closed' : 'Open'),
+    h('td', { style: 'text-align:right' }, mine[e.id]
+      ? h('button', { class: 'btn sm dng', onclick: () => cancelEvent(e) }, 'Cancel')
+      : (e.state === 'open' || e.state === 'full') ? h('button', { class: 'btn sm', onclick: () => regEvent(e) }, e.state === 'full' ? 'Join waitlist' : 'Register') : null)))))));
+  return c;
+}
+function regEvent(e) {
+  const team = e.team_max > 1;
+  form({ title: 'Register for ' + e.title, values: { name: me.display_name }, note: 'We use your email to reach you about this event.', fields: [
+    { k: 'name', l: 'Full name', req: true, max: 80 }, { k: 'email', l: 'Email', req: true, max: 120 },
+    { k: 'phone', l: 'Phone (optional)', max: 20 }, { k: 'enrollment', l: 'Enrollment no. (optional)', max: 30 },
+    ...(team ? [{ k: 'team_name', l: `Team name (teams of up to ${e.team_max})`, req: true, max: 50 }] : [])],
+    onSubmit: async (v) => {
+      const r = await api('/api/events/' + e.id + '/register', { method: 'POST', body: { name: v.name, email: v.email, phone: v.phone, enrollment: v.enrollment, team_name: v.team_name || '', team_members: [] } });
+      toast(r.status === 'waitlist' ? 'You are on the waitlist' : 'You are registered'); panel();
+    } });
+}
+async function cancelEvent(e) {
+  if (!(await confirmBox('Cancel registration?', `You will give up your spot for “${e.title}”.`))) return;
+  try { await api('/api/events/' + e.id + '/register', { method: 'DELETE' }); toast('Registration cancelled'); panel(); } catch (x) { toast(x.message, true); }
+}
+
+function editProfile() {
+  form({ title: 'Edit my profile', values: me, note: 'Your User ID and role are set by the admin.', fields: [
+    { k: 'avatar_url', l: 'Profile picture', t: 'image', kind: 'avatar' },
+    { k: 'display_name', l: 'Name', req: true, max: 60 },
+    { k: 'bio', l: 'About me', t: 'textarea', max: 600, hint: 'Up to 600 characters' },
+    { k: 'github', l: 'GitHub', ph: 'username or https://github.com/you' },
+    { k: 'linkedin', l: 'LinkedIn', ph: 'https://linkedin.com/in/you' },
+    { k: 'links', l: 'Other links', t: 'links', hint: 'Portfolio, Instagram, X… one per line: Label | https://…  (up to 8)' }],
+    onSubmit: async (v) => {
+      const r = await api('/api/me', { method: 'PATCH', body: { avatar_url: v.avatar_url, display_name: v.display_name, bio: v.bio, github: v.github, linkedin: v.linkedin, links: v.links } });
+      me = { ...me, ...r }; toast('Profile saved. It’s live on the website.'); panel();
+    } });
+}
+
+function projectsCard() {
+  const c = h('section', { class: 'card', style: 'margin-bottom:1.5rem', id: 'projects' },
+    h('div', { class: 'head' }, h('h2', {}, `My projects (${projects.length})`), h('button', { class: 'btn pri', id: 'new-project', onclick: () => editProject() }, '+ Add project')));
+  if (!projects.length) c.append(h('div', { class: 'empty' }, 'Show the room what you’ve built. Add your first project.'));
+  else c.append(h('div', { style: 'overflow-x:auto' }, h('table', {}, h('tbody', {}, projects.map((p) => h('tr', { 'data-title': p.title },
+    h('td', {}, p.image_url ? h('img', { class: 'thumb', src: p.image_url, alt: '' }) : h('div', { class: 'thumb' })),
+    h('td', {}, h('b', {}, p.title), h('br'), h('small', { class: 'muted' }, (p.tags || []).join(' · '))),
+    h('td', {}, h('div', { class: 'actions' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editProject(p) }, 'Edit'),
+      h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delProject(p) }, 'Delete')))))))));
+  return c;
+}
+function editProject(p) {
+  form({ title: p ? 'Edit project' : 'Add project', values: p || {}, fields: [
+    { k: 'image_url', l: 'Cover image', t: 'image', kind: 'project' },
+    { k: 'title', l: 'Title', req: true, max: 80 },
+    { k: 'description', l: 'What is it?', t: 'textarea', max: 400 },
+    { k: 'tags', l: 'Tags', t: 'tags', hint: 'Comma separated, up to 6' },
+    { k: 'url', l: 'Live link' }, { k: 'repo_url', l: 'Code link (GitHub)' }],
+    onSubmit: async (v) => {
+      await api(p ? '/api/me/projects/' + p.id : '/api/me/projects', { method: p ? 'PATCH' : 'POST', body: { image_url: v.image_url, title: v.title, description: v.description, tags: v.tags, url: v.url, repo_url: v.repo_url } });
+      toast('Project saved'); panel();
+    } });
+}
+async function delProject(p) {
+  if (!(await confirmBox('Delete project?', `“${p.title}” will be removed from your profile.`))) return;
+  try { await api('/api/me/projects/' + p.id, { method: 'DELETE' }); toast('Project deleted'); panel(); } catch (e) { toast(e.message, true); }
+}
+
+function passwordCard() {
+  const err = h('p', { class: 'ferr', role: 'alert', id: 'pw-err' });
+  const cur = h('input', { type: 'password', autocomplete: 'current-password' }), n1 = h('input', { type: 'password', autocomplete: 'new-password' });
+  return h('section', { class: 'card', id: 'password' }, h('h2', { style: 'margin-bottom:1rem' }, 'Change password'),
+    h('form', { onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = '';
+      try { await api('/api/me/password', { method: 'POST', body: { current: cur.value, next: n1.value } }); cur.value = n1.value = ''; toast('Password changed'); } catch (ex) { err.textContent = ex.message; }
+    } }, h('div', { class: 'grid2' }, h('label', { class: 'f' }, h('span', {}, 'Current password'), cur), h('label', { class: 'f' }, h('span', {}, 'New password'), n1)),
+      err, h('button', { class: 'btn', type: 'submit' }, 'Update password')));
+}
+boot();
+</script>
+</body>
+</html>
