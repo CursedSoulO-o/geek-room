@@ -1,5 +1,13 @@
 node_modules
 .env
 *.log
+<<<<<<< HEAD
 package-lock.json
 .geek-room-data
+=======
+<<<<<<< HEAD
+package-lock.json
+.geek-room-data
+=======
+>>>>>>> origin/main
+>>>>>>> origin/main

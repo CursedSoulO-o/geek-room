@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<<<<<<< HEAD
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+=======
+<<<<<<< HEAD
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+=======
+>>>>>>> origin/main
+>>>>>>> origin/main
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
@@ -17,11 +24,25 @@
 <script>
 const { h, api, toast, form, modal, confirmBox, copy, avatar } = GRP;
 const app = document.getElementById('app');
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> origin/main
 const S = { members: [], projects: [], events: [], regs: [], accounts: [], news: [], dates: [], social: [], settings: null, tab: 'members', pf: '', rEvent: '', rStatus: '', rQ: '', rView: 'list' };
 const fmtDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBA');
 
 async function boot() {
   try { const me = await api('/api/auth/me'); if (me.admin) return shell(); } catch (e) { /* show login */ }
+<<<<<<< HEAD
+=======
+=======
+const S = { members: [], projects: [], events: [], regs: [], news: [], dates: [], social: [], settings: null, tab: 'members', pf: '', rEvent: '', rStatus: '', rQ: '', rView: 'list' };
+const fmtDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBA');
+
+async function boot() {
+  try { const me = await api('/api/auth/me'); if (me.admin) return shell(me.demo); } catch (e) { /* show login */ }
+>>>>>>> origin/main
+>>>>>>> origin/main
   login();
 }
 
@@ -40,6 +61,10 @@ function login() {
 }
 
 async function load() {
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> origin/main
   const [m, p, e, s, rg, nw, dt, so, ac] = await Promise.all([api('/api/admin/members'), api('/api/admin/projects'), api('/api/admin/events'), api('/api/admin/settings'),
     api('/api/admin/registrations'), api('/api/admin/news'), api('/api/admin/dates'), api('/api/admin/social'), api('/api/admin/accounts')]);
   Object.assign(S, { members: m, projects: p, events: e, settings: s, regs: rg, news: nw, dates: dt, social: so, accounts: ac });
@@ -55,6 +80,27 @@ async function shell() {
   app.replaceChildren(
     h('div', { class: 'bar' }, h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, 'ADMIN')),
       h('div', { class: 'row' }, h('a', { class: 'btn sm', href: '/', target: '_blank', rel: 'noopener' }, 'View site ↗'),
+<<<<<<< HEAD
+=======
+=======
+  const [m, p, e, s, rg, nw, dt, so] = await Promise.all([api('/api/admin/members'), api('/api/admin/projects'), api('/api/admin/events'), api('/api/admin/settings'),
+    api('/api/admin/registrations'), api('/api/admin/news'), api('/api/admin/dates'), api('/api/admin/social')]);
+  Object.assign(S, { members: m, projects: p, events: e, settings: s, regs: rg, news: nw, dates: dt, social: so });
+}
+
+async function shell(demo) {
+  try { await load(); } catch (e) { if (e.status === 401) return login(); toast(e.message, true); }
+  const tabs = [['members', 'Members'], ['projects', 'Projects'], ['events', 'Events'], ['regs', 'Registrations'], ['news', 'News'], ['dates', 'Calendar'], ['social', 'Instagram'], ['site', 'Site']];
+  const body = h('div', { id: 'tab' });
+  const bar = h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(S.tab === k), 'data-tab': k, onclick: async () => { S.tab = k; draw(); try { await load(); draw(); } catch (e) { toast(e.message, true); } } }, l)));
+  const draw = () => { bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab))); body.replaceChildren(({ members, projects, events, regs, news, dates, social, site })[S.tab]()); };
+  S.draw = draw;
+  app.replaceChildren(
+    h('div', { class: 'bar' }, h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, 'ADMIN')),
+      h('div', { class: 'row' }, demo ? h('span', { class: 'pill off', title: 'Nothing is saved in demo mode' }, 'Demo mode') : null,
+        h('a', { class: 'btn sm', href: '/', target: '_blank', rel: 'noopener' }, 'View site ↗'),
+>>>>>>> origin/main
+>>>>>>> origin/main
         h('button', { class: 'btn sm', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: { role: 'admin' } }); login(); } }, 'Log out'))),
     bar, body);
   draw();
@@ -70,6 +116,10 @@ function showCreds(member, password, heading) {
     h('div', { class: 'row' }, h('button', { class: 'btn pri', onclick: () => copy(text) }, 'Copy login details'), h('button', { class: 'btn', onclick: close }, 'Done'))]);
 }
 
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> origin/main
 /* ---------------- accounts (people who signed up on the website) ---------------- */
 function accounts() {
   const wrap = h('div');
@@ -100,6 +150,11 @@ async function delAcct(u) {
   try { await api('/api/admin/accounts/' + u.id, { method: 'DELETE' }); toast('Account deleted'); await refresh(); } catch (e) { toast(e.message, true); }
 }
 
+<<<<<<< HEAD
+=======
+=======
+>>>>>>> origin/main
+>>>>>>> origin/main
 /* ---------------- members ---------------- */
 function members() {
   const wrap = h('div');

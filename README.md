@@ -7,7 +7,11 @@ runs as it is on the phone server. Needs **Node 22.13 or newer** (uses the built
 
 ## Deploy on the phone server (Phone Ops → Deploy)
 
+<<<<<<< HEAD
 1. Drop `Proto_12.zip` into the Deploy tab. It runs `npm install` (nothing to download), no build step, then `npm start`.
+=======
+1. Drop `Proto_11.zip` into the Deploy tab. It runs `npm install` (nothing to download), no build step, then `npm start`.
+>>>>>>> origin/main
 2. In **Environment** set (all optional, see `.env.example`):
    - `NODE_ENV=production` (Secure cookies; trusts the tunnel's client IP)
    - `ADMIN_PASSWORD` (a long passphrase). If you skip it, a random admin password is printed **once** in the deploy/app log on first start.
