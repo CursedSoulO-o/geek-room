@@ -126,9 +126,17 @@
       const f = el('form', { novalidate: true, onsubmit: async (e) => {
         e.preventDefault(); err.textContent = ''; okBox.replaceChildren(); submit.disabled = true;
         try {
+<<<<<<< HEAD
           if (mode === 'signup') {
             await api('/api/auth/signup', { method: 'POST', body: { name: name.value, email: email.value, password: pw.value } });
             mm.close(); await load(); toast('Account created. You are signed in.'); if (then) then();
+=======
+          if (mode === 'forgot') { await api('/api/auth/forgot', { method: 'POST', body: { email: email.value } }); okBox.append(el('div', { class: 'gx-ok' }, 'If that address has an account, a reset link is on its way. Check your inbox.')); }
+          else if (mode === 'signup') {
+            const r = await api('/api/auth/signup', { method: 'POST', body: { name: name.value, email: email.value, password: pw.value } });
+            if (r.confirm) { okBox.append(el('div', { class: 'gx-ok' }, el('b', {}, 'Check your email'), 'We sent a link to confirm your address. Open it, then come back and log in.')); }
+            else { mm.close(); await load(); toast('Account created. You are signed in.'); if (then) then(); }
+>>>>>>> origin/main
           } else {
             await api('/api/auth/login', { method: 'POST', body: { email: email.value, password: pw.value } });
             mm.close(); await load(); toast('Signed in'); if (then) then();
@@ -138,6 +146,7 @@
       } },
         mode === 'signup' ? el('label', { class: 'gx-f' }, el('span', {}, 'Your name'), name) : null,
         el('label', { class: 'gx-f' }, el('span', {}, 'Email'), email),
+<<<<<<< HEAD
         el('label', { class: 'gx-f' }, el('span', {}, 'Password'), pw, mode === 'signup' ? el('small', {}, 'At least 8 characters') : null),
         err, okBox, submit);
       submit.textContent = mode === 'signup' ? 'Create account' : 'Log in';
@@ -149,6 +158,21 @@
         tabs,
         f,
         mode === 'login' ? el('p', { class: 'note', style: 'margin:1rem 0 0' }, 'Forgot your password? Ask a Geek Room admin to reset it for you.') : null,
+=======
+        mode !== 'forgot' ? el('label', { class: 'gx-f' }, el('span', {}, 'Password'), pw, mode === 'signup' ? el('small', {}, 'At least 8 characters') : null) : null,
+        err, okBox, submit);
+      submit.textContent = mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Log in';
+      const tabs = el('div', { class: 'gx-tabs2', role: 'tablist' },
+        ['login', 'signup'].map((k) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(mode === k || (mode === 'forgot' && k === 'login')), onclick: () => { mode = k; mm.set(build(mm)); } }, k === 'login' ? 'Log in' : 'Create account')));
+      return [
+        el('h2', {}, mode === 'forgot' ? 'Reset password' : 'Join to register'),
+        el('p', { class: 'sub' }, reason || 'Free account. Takes a minute.'),
+        tabs,
+        S.me && S.me.google && mode !== 'forgot' ? [el('a', { class: 'gx-btn ghost', href: '/api/auth/google', style: 'width:100%' }, 'Continue with Google'), el('div', { class: 'gx-or' }, 'or use email')] : null,
+        f,
+        mode === 'login' ? el('p', { style: 'margin:1rem 0 0' }, el('button', { class: 'gx-link', type: 'button', onclick: () => { mode = 'forgot'; mm.set(build(mm)); } }, 'Forgot your password?')) : null,
+        mode === 'forgot' ? el('p', { style: 'margin:1rem 0 0' }, el('button', { class: 'gx-link', type: 'button', onclick: () => { mode = 'login'; mm.set(build(mm)); } }, '← Back to log in')) : null,
+>>>>>>> origin/main
         el('p', { class: 'note' }, 'Club member? Log in via the ', el('a', { href: '/member', class: 'gx-link' }, 'member panel'), ' and register there.'),
       ];
     };
@@ -169,6 +193,7 @@
       m.set(el('h2', {}, 'My registrations'), body);
     } catch (e) { m.set(el('h2', {}, 'My registrations'), el('p', { class: 'gx-err' }, e.message)); }
   }
+<<<<<<< HEAD
   function openPassword() {
     modal((mm) => {
       const err = el('p', { class: 'gx-err', role: 'alert' });
@@ -181,6 +206,8 @@
       } }, el('label', { class: 'gx-f' }, el('span', {}, 'Current password'), cur), el('label', { class: 'gx-f' }, el('span', {}, 'New password'), nxt, el('small', {}, 'At least 8 characters')), err, submit)];
     }, { label: 'Change password' });
   }
+=======
+>>>>>>> origin/main
   function openAccount() {
     const w = who();
     if (!w) return openAuth({});
@@ -188,7 +215,10 @@
       el('div', { class: 'acts' },
         el('button', { class: 'gx-btn', type: 'button', onclick: () => { mm.close(); openMine(); } }, 'My registrations'),
         w.kind === 'member' ? el('a', { class: 'gx-btn ghost', href: '/member' }, 'Member panel') : null,
+<<<<<<< HEAD
         w.kind === 'user' ? el('button', { class: 'gx-btn ghost', type: 'button', onclick: () => { mm.close(); openPassword(); } }, 'Change password') : null,
+=======
+>>>>>>> origin/main
         el('button', { class: 'gx-btn ghost', type: 'button', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: {} }); mm.close(); S.mine = {}; await load(); toast('Signed out'); } }, 'Log out'))], { label: 'Your account' });
   }
   function renderAcct() {
@@ -577,6 +607,10 @@
     const am = $('#gxAcctM'); if (am) am.addEventListener('click', (e) => { e.preventDefault(); openAccount(); });
     wireFeed(); scrollFx(); revealAll(); cursorLife();
     const q = new URLSearchParams(location.search);
+<<<<<<< HEAD
+=======
+    if (q.get('auth') === 'google-off') { toast('Google sign-in is not set up on this server yet.'); history.replaceState(null, '', location.pathname); }
+>>>>>>> origin/main
     load();
     // keep spot counts fresh while the page stays open
     setInterval(() => { if (!D.hidden && !locks) load(); }, 60000);

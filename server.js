@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -10,6 +11,13 @@ try {
     if (m && !line.trim().startsWith('#') && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
   }
 } catch { /* no .env file: fine */ }
+=======
+require('dotenv').config({ quiet: true });
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+>>>>>>> origin/main
 const { createDb } = require('./lib/db');
 const A = require('./lib/auth');
 const V = require('./lib/validate');
@@ -21,6 +29,7 @@ const EV = require('./lib/events');
 
 const env = process.env;
 const PROD = env.NODE_ENV === 'production';
+<<<<<<< HEAD
 const die = (msg) => { console.error('\n[startup error] ' + msg + '\n'); process.exit(1); };
 
 let db;
@@ -59,6 +68,28 @@ if (PROD || env.TRUST_PROXY) app.set('trust proxy', 1); // behind the Cloudflare
 // liveness check for the Deploy tab: no login, no database
 app.get('/health', (req, res) => res.type('text/plain').set('Cache-Control', 'no-store').send('ok'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/assets/favicon.svg'));
+=======
+const hasKeys = env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && env.SUPABASE_SECRET_KEY;
+const DEMO = process.argv.includes('--demo') || env.DATA_MODE === 'memory' || !hasKeys;
+if (DEMO && !process.argv.includes('--demo') && env.DATA_MODE !== 'memory') {
+  console.warn('\n⚠  Supabase keys not found in .env: starting in DEMO mode (nothing is saved). See README.md.\n');
+}
+const ADMIN_USER = env.ADMIN_USERNAME || 'admin';
+const ADMIN_PASS = env.ADMIN_PASSWORD || (DEMO ? 'admin123' : '');
+if (!ADMIN_PASS) { console.error('Set ADMIN_PASSWORD in .env'); process.exit(1); }
+const SECRET = env.SESSION_SECRET || (DEMO ? crypto.randomBytes(32).toString('hex') : '');
+if (!SECRET || SECRET.length < 24) { console.error('Set SESSION_SECRET in .env (at least 24 random characters)'); process.exit(1); }
+
+const db = createDb(env, { demo: DEMO });
+V.setMediaBase(db.mediaBase);
+const accounts = createAccounts(env, db, DEMO);
+const siteUrl = (req) => (env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+const TEMPLATE = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8');
+
+const app = express();
+app.disable('x-powered-by');
+if (PROD) app.set('trust proxy', 1);
+>>>>>>> origin/main
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
   next();
@@ -92,18 +123,30 @@ const publicMember = (m) => ({ id: m.id, username: m.username, display_name: m.d
 
 // ---------- static + pages ----------
 app.use('/assets', express.static(path.join(__dirname, 'public/assets'), { etag: true, setHeaders: (res) => res.set('Cache-Control', 'no-cache') })); // always revalidate, so edits show up without a hard refresh
+<<<<<<< HEAD
 // uploaded images live in DATA_DIR/uploads (outside the project, so deploys keep them)
 app.get('/media/*', (req, res) => {
   const rel = String(req.params[0] || '');
   if (!/^(avatars|projects)\/[A-Za-z0-9-]{1,40}\/[0-9a-f]{16}\.(jpg|png|webp)$/.test(rel)) return res.sendStatus(404);
   res.sendFile(rel, { root: db.uploadDir, maxAge: '365d', immutable: true, dotfiles: 'deny' }, (err) => { if (err && !res.headersSent) res.sendStatus(404); });
+=======
+if (DEMO) app.get('/media/*', (req, res) => {
+  const f = db.files.get(req.params[0]);
+  if (!f) return res.sendStatus(404);
+  res.type(f.mime).set('Cache-Control', 'public, max-age=3600').send(f.buf);
+>>>>>>> origin/main
 });
 const page = (file) => (req, res) => res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).sendFile(path.join(__dirname, 'public', file));
 app.get('/admin', page('admin.html'));
 app.get('/member', page('member.html'));
+<<<<<<< HEAD
 app.get('/', wrap(async (req, res) => res.type('html').set('Cache-Control', 'no-cache').send(await renderIndex(db, TEMPLATE))));
 app.get('/privacy', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public/privacy.html')));
 app.get('/terms', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public/terms.html')));
+=======
+app.get('/auth/callback', page('callback.html'));
+app.get('/', wrap(async (req, res) => res.type('html').set('Cache-Control', 'no-cache').send(await renderIndex(db, TEMPLATE))));
+>>>>>>> origin/main
 app.get('/members', wrap(async (req, res) => res.type('html').set('Cache-Control', 'no-cache').send(await renderIndex(db, TEMPLATE, { view: 'members' }))));
 app.get('/m/:u', wrap(async (req, res) => res.type('html').set('Cache-Control', 'no-cache').send(await renderIndex(db, TEMPLATE, { open: String(req.params.u).toLowerCase() }))));
 
@@ -140,6 +183,7 @@ const needMember = (allowMustChange = false) => wrap(async (req, res, next) => {
 });
 
 // ---------- API: auth ----------
+<<<<<<< HEAD
 app.post('/api/auth/admin', wrap(async (req, res) => {
   const { username = '', password = '' } = req.body || {};
   const who = String(username).slice(0, 40).toLowerCase();
@@ -149,6 +193,18 @@ app.post('/api/auth/admin', wrap(async (req, res) => {
   setCookie(req, res, 'gr_admin', A.sign({ r: 'a' }, SECRET, 8 * 3600), 8 * 3600);
   res.json({ ok: true });
 }));
+=======
+app.post('/api/auth/admin', (req, res) => {
+  const { username = '', password = '' } = req.body || {};
+  const who = String(username).slice(0, 40).toLowerCase();
+  if (loginBlocked(req, res, 'admin', who)) return;
+  const ok = A.safeEqual(username, ADMIN_USER) & A.safeEqual(password, ADMIN_PASS);
+  if (!ok) return fail(res, 401, 'Wrong username or password');
+  loginOk(req, 'admin', who);
+  setCookie(req, res, 'gr_admin', A.sign({ r: 'a' }, SECRET, 8 * 3600), 8 * 3600);
+  res.json({ ok: true });
+});
+>>>>>>> origin/main
 app.post('/api/auth/member', wrap(async (req, res) => {
   const uname = String((req.body || {}).username || '').trim().toLowerCase();
   const password = String((req.body || {}).password || '');
@@ -170,12 +226,17 @@ app.post('/api/auth/logout', (req, res) => {
 });
 app.get('/api/auth/me', wrap(async (req, res) => {
   const s = await loadMember(req);
+<<<<<<< HEAD
   const u = await loadUser(req);
   res.json({ admin: isAdmin(req), member: s ? { ...publicMember(s.m), must_change: s.cred.must_change } : null, user: u && pubUser(u) });
+=======
+  res.json({ admin: isAdmin(req), member: s ? { ...publicMember(s.m), must_change: s.cred.must_change } : null, user: loadUser(req), google: accounts.google, demo: DEMO });
+>>>>>>> origin/main
 }));
 
 // ---------- API: public accounts (people who register for events) ----------
 const USER_TTL = 14 * 86400;
+<<<<<<< HEAD
 const pubUser = (u) => ({ id: u.id, email: u.email, name: u.name });
 const loginUser = (req, res, u) => setCookie(req, res, 'gr_user', A.sign({ r: 'u', id: u.id, pv: u.pv }, SECRET, USER_TTL), USER_TTL);
 const loadUser = (req) => accounts.fromSession(A.verify(A.parseCookies(req.headers.cookie).gr_user, SECRET));
@@ -187,6 +248,20 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
   catch (e) { if (e instanceof AuthError) return fail(res, e.status, e.message, e.code ? { code: e.code } : {}); throw e; }
   loginUser(req, res, r.user);
   res.status(201).json({ ok: true, user: pubUser(r.user) });
+=======
+const loginUser = (req, res, u) => setCookie(req, res, 'gr_user', A.sign({ r: 'u', id: u.id, email: u.email, name: u.name }, SECRET, USER_TTL), USER_TTL);
+function loadUser(req) {
+  const p = A.verify(A.parseCookies(req.headers.cookie).gr_user, SECRET);
+  return p && p.r === 'u' ? { id: p.id, email: p.email, name: p.name } : null;
+}
+app.post('/api/auth/signup', wrap(async (req, res) => {
+  if (blocked(res, `signup:ip:${req.ip}`, { max: 8, windowMs: 60 * 60000, blockMs: 30 * 60000 })) return;
+  const v = V.signup(req.body || {});
+  const r = await accounts.signup(v, siteUrl(req) + '/auth/callback');
+  if (r.confirm) return res.status(201).json({ ok: true, confirm: true });
+  loginUser(req, res, r.user);
+  res.status(201).json({ ok: true, user: r.user });
+>>>>>>> origin/main
 }));
 app.post('/api/auth/login', wrap(async (req, res) => {
   const email = String((req.body || {}).email || '').trim().toLowerCase().slice(0, 120);
@@ -197,6 +272,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   catch (e) { if (e instanceof AuthError) return fail(res, e.status, e.message, e.code ? { code: e.code } : {}); throw e; }
   loginOk(req, 'user', email);
   loginUser(req, res, u);
+<<<<<<< HEAD
   res.json({ ok: true, user: pubUser(u) });
 }));
 app.post('/api/auth/password', wrap(async (req, res) => {
@@ -209,11 +285,42 @@ app.post('/api/auth/password', wrap(async (req, res) => {
   catch (e) { if (e instanceof AuthError) return fail(res, e.status, e.message); throw e; }
   loginUser(req, res, { ...u, pv: r.pv });
   res.json({ ok: true });
+=======
+  res.json({ ok: true, user: u });
+}));
+// Google / email-confirmation redirects come back to /auth/callback with a token; the page posts it here
+app.post('/api/auth/oauth', wrap(async (req, res) => {
+  if (blocked(res, `oauth:ip:${req.ip}`, { max: 20, windowMs: 10 * 60000, blockMs: 10 * 60000 })) return;
+  const u = await accounts.fromToken((req.body || {}).access_token);
+  loginUser(req, res, u);
+  res.json({ ok: true, user: u });
+}));
+app.get('/api/auth/google', (req, res) => {
+  const url = accounts.googleUrl(siteUrl(req) + '/auth/callback');
+  if (!url) return res.redirect('/?auth=google-off');
+  res.redirect(url);
+});
+app.post('/api/auth/forgot', wrap(async (req, res) => {
+  if (blocked(res, `forgot:ip:${req.ip}`, { max: 5, windowMs: 60 * 60000, blockMs: 30 * 60000 })) return;
+  const email = V.email((req.body || {}).email);
+  await accounts.forgot(email, siteUrl(req) + '/auth/callback');
+  res.json({ ok: true }); // same answer whether or not the address has an account
+}));
+app.post('/api/auth/reset', wrap(async (req, res) => {
+  if (blocked(res, `reset:ip:${req.ip}`, { max: 10, windowMs: 60 * 60000, blockMs: 30 * 60000 })) return;
+  const u = await accounts.reset((req.body || {}).access_token, V.password((req.body || {}).password));
+  loginUser(req, res, u);
+  res.json({ ok: true, user: u });
+>>>>>>> origin/main
 }));
 
 // who is acting: a signed-up public user, or a Geek Room member logged in with their User ID
 async function identity(req) {
+<<<<<<< HEAD
   const u = await loadUser(req);
+=======
+  const u = loadUser(req);
+>>>>>>> origin/main
   if (u) return { kind: 'user', id: u.id, email: u.email, name: u.name };
   const s = await loadMember(req);
   if (s && !s.cred.must_change) return { kind: 'member', id: s.m.id, email: '', name: s.m.display_name };
@@ -406,6 +513,7 @@ A_.patch('/social/:id', wrap(async (req, res) => {
 }));
 A_.delete('/social/:id', wrap(async (req, res) => { await db.remove('social_posts', { id: req.params.id }); touch(); res.json({ ok: true }); }));
 
+<<<<<<< HEAD
 // ----- public accounts (people who signed up on the website). No email is sent, so the admin resets passwords. -----
 A_.get('/accounts', wrap(async (req, res) => {
   const [us, regs] = await Promise.all([db.select('users', { order: [['created_at', false]] }), db.select('registrations')]);
@@ -419,6 +527,8 @@ A_.post('/accounts/:id/reset-password', wrap(async (req, res) => {
 }));
 A_.delete('/accounts/:id', wrap(async (req, res) => { await db.remove('users', { id: req.params.id }); touch(); res.json({ ok: true }); }));
 
+=======
+>>>>>>> origin/main
 A_.get('/settings', wrap(async (req, res) => {
   const [r, so] = await Promise.all([db.select('site_settings', { eq: { key: 'stats' }, single: true }), db.select('site_settings', { eq: { key: 'social' }, single: true })]);
   res.json({ stats: (r && r.value) || { members: 0, events: 0, projects: 0 }, social: (so && so.value) || { handle: '' } });
@@ -546,12 +656,17 @@ app.use((req, res) => res.status(404).type('html').send('<meta charset=utf-8><bo
 app.use((err, req, res, next) => {
   if (err instanceof V.VErr) return fail(res, 400, err.message);
   if (err && err.type === 'entity.too.large') return fail(res, 413, 'That file is too large (max 3 MB)');
+<<<<<<< HEAD
   if (err && (err.type === 'entity.parse.failed' || err.type === 'params.decode')) return fail(res, 400, 'Malformed request');
+=======
+  if (err && err.type === 'entity.parse.failed') return fail(res, 400, 'Malformed request');
+>>>>>>> origin/main
   console.error('[error]', err);
   if (req.path.startsWith('/api')) return fail(res, 500, 'Something went wrong on the server');
   res.status(500).send('Server error');
 });
 
+<<<<<<< HEAD
 // ---------- start-up ----------
 const PORT = +env.PORT || 3000;
 const BACKUP_DIR = env.BACKUP_DIR === 'off' ? null : (env.BACKUP_DIR || path.join(db.dataDir, 'backups'));
@@ -609,3 +724,16 @@ prepare().then(() => {
   process.on('SIGTERM', () => stop('SIGTERM'));
   process.on('SIGINT', () => stop('SIGINT'));
 }).catch((e) => die('Start-up failed: ' + (e && e.stack || e)));
+=======
+const PORT = +env.PORT || 3000;
+(async () => {
+  if (DEMO) {
+    const made = await seed(db);
+    console.log('\n  DEMO MODE: data lives in memory and is lost when you stop the server.');
+    console.log(`  Admin panel : http://localhost:${PORT}/admin   (${ADMIN_USER} / ${ADMIN_PASS})`);
+    console.log('  Member logins (members must change the password on first login):');
+    made.forEach((m) => console.log('    ' + m.username.padEnd(9) + m.password));
+  }
+  app.listen(PORT, () => console.log(`\n  Geek Room running → http://localhost:${PORT}\n`));
+})();
+>>>>>>> origin/main

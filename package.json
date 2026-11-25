@@ -1,5 +1,6 @@
 {
   "name": "geek-room",
+<<<<<<< HEAD
   "version": "1.1.0",
   "private": true,
   "description": "Geek Room, BVIMR campus chapter: public site + admin panel + member panels (Node + local SQLite, no npm dependencies)",
@@ -12,5 +13,23 @@
   },
   "engines": {
     "node": ">=22.13"
+=======
+  "version": "1.0.0",
+  "private": true,
+  "description": "Geek Room, BVIMR campus chapter: public site + admin panel + member panels (Node + Supabase)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo",
+    "seed": "node scripts/seed.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3"
+>>>>>>> origin/main
   }
 }
