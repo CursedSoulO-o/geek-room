@@ -1,0 +1,17 @@
+{
+  "name": "geek-room",
+  "version": "1.1.1",
+  "private": true,
+  "description": "Geek Room, BVIMR campus chapter: public site + admin panel + member panels (Node + local SQLite, no npm dependencies)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/api.test.js",
+    "seed": "node scripts/seed.js",
+    "backup": "node scripts/backup.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {}
+}
