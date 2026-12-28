@@ -1,18 +1,5 @@
 node_modules
 .env
 *.log
-<<<<<<< HEAD
-<<<<<<< HEAD
 package-lock.json
 .geek-room-data
-=======
-<<<<<<< HEAD
-package-lock.json
-.geek-room-data
-=======
->>>>>>> origin/main
->>>>>>> origin/main
-=======
-package-lock.json
-.geek-room-data
->>>>>>> 5616128 (ai_chat_bot)

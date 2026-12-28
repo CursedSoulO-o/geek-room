@@ -80,3 +80,31 @@ body.lock .gxc-fab,.gxc.open .gxc-fab{opacity:0;pointer-events:none;transform:tr
   .gxc-row textarea{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.gxc *,.gxc-panel{animation:none!important;transition:none!important;scroll-behavior:auto!important}.gxc-ty i{opacity:1}}
+
+/* ===== Simple, big layout ===== */
+.gxc{font-size:1.05rem}
+.gxc-bd{position:fixed;inset:0;z-index:93;background:rgba(0,0,0,.55);display:none}
+.gxc.open .gxc-bd{display:block;animation:gxcfd .2s}
+@keyframes gxcfd{from{opacity:0}}
+.gxc-fab{box-shadow:none;border-radius:999px;padding:.9rem 1.3rem;font-size:.8rem}
+.gxc-fab:hover{transform:translateY(-2px);box-shadow:none}
+.gxc-panel{padding:0;margin:0;position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,calc(100vw - 32px));height:min(860px,calc(100dvh - 32px));flex-direction:column;background:#0f1113;border:1px solid var(--c-line);box-shadow:0 30px 80px rgba(0,0,0,.6);z-index:95;-webkit-backdrop-filter:none;backdrop-filter:none}
+.gxc.open .gxc-panel{animation:gxcbig .25s ease}
+@keyframes gxcbig{from{opacity:0;transform:translate(-50%,-47%)}}
+.gxc-main{flex:1;min-height:0;display:flex;flex-direction:column}
+.gxc-hd{padding:1rem 1.4rem;border-bottom:1px solid var(--c-line)}
+.gxc-hd .ti{font:800 1.05rem var(--c-d);letter-spacing:.04em;text-transform:uppercase}
+.gxc-ib{width:2.4rem;height:2.4rem}
+.gxc-log{flex:1;padding:1.8rem clamp(1rem,6vw,5rem);gap:1.4rem}
+.gxc-m{max-width:min(720px,92%)}
+.gxc-b{padding:.9rem 1.1rem;font-size:1.05rem;line-height:1.65}
+.gxc-m.u .gxc-b{box-shadow:none;background:var(--c-tq);color:var(--c-ink)}
+.gxc-m.b .gxc-b{background:transparent;border:0;border-left:0;padding-left:0}
+.gxc-m.b.err .gxc-b{color:var(--c-bad)}
+.gxc-chips{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem;margin-top:.4rem}
+.gxc-chip{font-size:.95rem;padding:.7rem 1rem;border-radius:999px}
+.gxc-ft{padding:1rem clamp(1rem,6vw,5rem) 1.1rem;border-top:0}
+.gxc-row textarea{min-height:3.6rem;font-size:1.05rem;padding:.9rem 1.1rem;border-radius:12px}
+.gxc-send{width:3.6rem;height:3.6rem;border-radius:12px}
+.gxc-note{font-size:.7rem;text-align:center}.gxc-cnt{float:none}
+@media(max-width:560px){.gxc-panel{inset:0;left:0;top:0;transform:none;width:auto;height:auto;border:0}.gxc.open .gxc-panel{animation:none}.gxc-fab .lb{display:none}.gxc-log{padding:1.2rem 1rem}.gxc-row textarea{font-size:16px}}

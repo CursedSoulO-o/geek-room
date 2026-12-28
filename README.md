@@ -7,17 +7,8 @@ runs as it is on the phone server. Needs **Node 22.13 or newer** (uses the built
 
 ## Deploy on the phone server (Phone Ops → Deploy)
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-1. Drop `Proto_12.zip` into the Deploy tab. It runs `npm install` (nothing to download), no build step, then `npm start`.
-=======
-1. Drop `Proto_11.zip` into the Deploy tab. It runs `npm install` (nothing to download), no build step, then `npm start`.
->>>>>>> origin/main
-2. In **Environment** set (all optional, see `.env.example`):
-=======
 1. Drop `Proto_13.zip` into the Deploy tab. It runs `npm install` (nothing to download), no build step, then `npm start`.
 2. In **Environment** set `PORT` to a free port (for example `3210`; Bharti AI and other apps use others). If you forget, the app picks the first free port from 3210 and prints which one in the log. Then optionally:
->>>>>>> 5616128 (ai_chat_bot)
    - `NODE_ENV=production` (Secure cookies; trusts the tunnel's client IP)
    - `ADMIN_PASSWORD` (a long passphrase). If you skip it, a random admin password is printed **once** in the deploy/app log on first start.
    - `ADMIN_USERNAME` (default `admin`)
@@ -54,8 +45,6 @@ snapshots every `.sqlite` it finds and skips folders named `backups`). The built
 - Added: `GET /health`, daily backup, clean shutdown on SIGTERM, `/privacy` and `/terms` pages, favicon.
 - Old Supabase data is **not** imported automatically. If you have real data there, export the tables to CSV/JSON and ask for an import script.
 
-<<<<<<< HEAD
-=======
 ## Assistant, knowledge and approvals (everything is in Admin)
 
 - **Assistant**: a chat button on the site and member panel. It answers only from approved documents, with numbered sources, and says so when it
@@ -66,10 +55,10 @@ snapshots every `.sqlite` it finds and skips folders named `backups`). The built
   Scanned PDFs without a text layer cannot be read.
 - **Chats / Security / Access**: review saved questions and unanswered ones, see the audit log, switch project review and Google sign-in rules.
 - **Google sign-in** (optional, see `.env.example`): an unknown Google account becomes a *request*; an admin approves it under Members.
+- **Live preview on project cards**: tick it on a project with an https Live link. The server checks that the site allows being framed (re-checked every 6 hours); if not, the card shows the normal cover and the admin is told the exact header the other site must send.
 - **Project review**: member projects wait for approval when review is on (Admin → Access).
 - Upgrading from an earlier version: just start the new code; the database migrates itself (a backup is made daily; copy `DATA_DIR` first to be safe).
 
->>>>>>> 5616128 (ai_chat_bot)
 ## Limits to know
 
 - One running instance only (the registration lock for the last spot is in-process).
@@ -79,11 +68,7 @@ snapshots every `.sqlite` it finds and skips folders named `backups`). The built
 ## Local testing (PowerShell or any shell)
 
 ```
-<<<<<<< HEAD
-npm test                        # 10 end-to-end checks on a temporary data folder
-=======
 npm test                        # end-to-end checks on a temporary data folder
->>>>>>> 5616128 (ai_chat_bot)
 $env:DATA_DIR = "$env:TEMP\geekroom-dev"; $env:ADMIN_PASSWORD = "dev-passphrase-1"; npm start
 ```
 Then open http://localhost:3000 and http://localhost:3000/admin. (`.env` files are also read locally; real environment variables win.)

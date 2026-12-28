@@ -1,18 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<<<<<<< HEAD
-<<<<<<< HEAD
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-=======
-<<<<<<< HEAD
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-=======
->>>>>>> origin/main
->>>>>>> origin/main
-=======
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
->>>>>>> 5616128 (ai_chat_bot)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
@@ -25,39 +14,17 @@
 <div class="strip"></div>
 <div class="wrap" id="app"></div>
 <script src="/assets/panel.js"></script>
-<<<<<<< HEAD
-<script>
-const { h, api, toast, form, modal, confirmBox, copy, avatar } = GRP;
-const app = document.getElementById('app');
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> origin/main
-const S = { members: [], projects: [], events: [], regs: [], accounts: [], news: [], dates: [], social: [], settings: null, tab: 'members', pf: '', rEvent: '', rStatus: '', rQ: '', rView: 'list' };
-=======
 <script src="/assets/admin-ext.js"></script>
+<script src="/assets/admin-layout.js"></script>
+<script src="/assets/glass-cursor.js" defer></script>
 <script>
 const { h, api, toast, form, modal, confirmBox, copy, avatar } = GRP;
 const app = document.getElementById('app');
 const S = { members: [], projects: [], events: [], regs: [], accounts: [], news: [], dates: [], social: [], settings: null, tab: 'overview', pf: '', rEvent: '', rStatus: '', rQ: '', rView: 'list' };
->>>>>>> 5616128 (ai_chat_bot)
 const fmtDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBA');
 
 async function boot() {
   try { const me = await api('/api/auth/me'); if (me.admin) return shell(); } catch (e) { /* show login */ }
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
-const S = { members: [], projects: [], events: [], regs: [], news: [], dates: [], social: [], settings: null, tab: 'members', pf: '', rEvent: '', rStatus: '', rQ: '', rView: 'list' };
-const fmtDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBA');
-
-async function boot() {
-  try { const me = await api('/api/auth/me'); if (me.admin) return shell(me.demo); } catch (e) { /* show login */ }
->>>>>>> origin/main
->>>>>>> origin/main
-=======
->>>>>>> 5616128 (ai_chat_bot)
   login();
 }
 
@@ -76,13 +43,6 @@ function login() {
 }
 
 async function load() {
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> origin/main
-=======
->>>>>>> 5616128 (ai_chat_bot)
   const [m, p, e, s, rg, nw, dt, so, ac] = await Promise.all([api('/api/admin/members'), api('/api/admin/projects'), api('/api/admin/events'), api('/api/admin/settings'),
     api('/api/admin/registrations'), api('/api/admin/news'), api('/api/admin/dates'), api('/api/admin/social'), api('/api/admin/accounts')]);
   Object.assign(S, { members: m, projects: p, events: e, settings: s, regs: rg, news: nw, dates: dt, social: so, accounts: ac });
@@ -90,44 +50,11 @@ async function load() {
 
 async function shell() {
   try { await load(); } catch (e) { if (e.status === 401) return login(); toast(e.message, true); }
-  const tabs = [['members', 'Members'], ['projects', 'Projects'], ['events', 'Events'], ['regs', 'Registrations'], ['accounts', 'Accounts'], ['news', 'News'], ['dates', 'Calendar'], ['social', 'Instagram'], ['site', 'Site']];
-<<<<<<< HEAD
+  const tabs = [['layout', 'Layout'], ['members', 'Members'], ['projects', 'Projects'], ['events', 'Events'], ['regs', 'Registrations'], ['accounts', 'Accounts'], ['news', 'News'], ['dates', 'Calendar'], ['social', 'Instagram'], ['site', 'Site']];
+  tabs.unshift(GRX.tabs[0]); tabs.splice(2, 0, ...GRX.tabs.slice(1, 4), GRX.tabs[5]); tabs.push(GRX.tabs[4]);
   const body = h('div', { id: 'tab' });
   const bar = h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(S.tab === k), 'data-tab': k, onclick: async () => { S.tab = k; draw(); try { await load(); draw(); } catch (e) { toast(e.message, true); } } }, l)));
-  const draw = () => { bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab))); body.replaceChildren(({ members, projects, events, regs, accounts, news, dates, social, site })[S.tab]()); };
-  S.draw = draw;
-  app.replaceChildren(
-    h('div', { class: 'bar' }, h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, 'ADMIN')),
-      h('div', { class: 'row' }, h('a', { class: 'btn sm', href: '/', target: '_blank', rel: 'noopener' }, 'View site ↗'),
-<<<<<<< HEAD
-=======
-=======
-  const [m, p, e, s, rg, nw, dt, so] = await Promise.all([api('/api/admin/members'), api('/api/admin/projects'), api('/api/admin/events'), api('/api/admin/settings'),
-    api('/api/admin/registrations'), api('/api/admin/news'), api('/api/admin/dates'), api('/api/admin/social')]);
-  Object.assign(S, { members: m, projects: p, events: e, settings: s, regs: rg, news: nw, dates: dt, social: so });
-}
-
-async function shell(demo) {
-  try { await load(); } catch (e) { if (e.status === 401) return login(); toast(e.message, true); }
-  const tabs = [['members', 'Members'], ['projects', 'Projects'], ['events', 'Events'], ['regs', 'Registrations'], ['news', 'News'], ['dates', 'Calendar'], ['social', 'Instagram'], ['site', 'Site']];
-  const body = h('div', { id: 'tab' });
-  const bar = h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(S.tab === k), 'data-tab': k, onclick: async () => { S.tab = k; draw(); try { await load(); draw(); } catch (e) { toast(e.message, true); } } }, l)));
-  const draw = () => { bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab))); body.replaceChildren(({ members, projects, events, regs, news, dates, social, site })[S.tab]()); };
-  S.draw = draw;
-  app.replaceChildren(
-    h('div', { class: 'bar' }, h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, 'ADMIN')),
-      h('div', { class: 'row' }, demo ? h('span', { class: 'pill off', title: 'Nothing is saved in demo mode' }, 'Demo mode') : null,
-        h('a', { class: 'btn sm', href: '/', target: '_blank', rel: 'noopener' }, 'View site ↗'),
->>>>>>> origin/main
->>>>>>> origin/main
-        h('button', { class: 'btn sm', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: { role: 'admin' } }); login(); } }, 'Log out'))),
-    bar, body);
-  draw();
-=======
-  tabs.unshift(GRX.tabs[0]); tabs.splice(1, 0, ...GRX.tabs.slice(1, 4), GRX.tabs[5]); tabs.push(GRX.tabs[4]);
-  const body = h('div', { id: 'tab' });
-  const bar = h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(S.tab === k), 'data-tab': k, onclick: async () => { S.tab = k; draw(); try { await load(); draw(); } catch (e) { toast(e.message, true); } } }, l)));
-  const draw = () => { bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab))); body.replaceChildren(({ members, projects, events, regs, accounts, news, dates, social, site, ...GRX.views })[S.tab]()); };
+  const draw = () => { bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab))); body.replaceChildren(({ layout: GRLAYOUT.view, members, projects, events, regs, accounts, news, dates, social, site, ...GRX.views })[S.tab]()); };
   S.draw = draw;
   const badge = () => { const n = { members: S.members.filter((m) => m.status === 'pending').length, projects: S.projects.filter((x) => x.status === 'pending').length }; bar.querySelectorAll('button').forEach((b) => { b.querySelector('.bd')?.remove(); if (n[b.dataset.tab]) b.append(h('span', { class: 'bd', style: 'margin-left:.4rem;background:var(--or);color:var(--ink);padding:0 .35rem;font-size:.62rem' }, String(n[b.dataset.tab]))); }); };
   const draw0 = draw; S.draw = () => { draw0(); badge(); };
@@ -137,7 +64,6 @@ async function shell(demo) {
         h('button', { class: 'btn sm', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: { role: 'admin' } }); login(); } }, 'Log out'))),
     bar, body);
   S.draw();
->>>>>>> 5616128 (ai_chat_bot)
 }
 const refresh = async () => { await load(); S.draw(); };
 const mname = (id) => { const m = S.members.find((x) => x.id === id); return m ? m.display_name : 'Chapter'; };
@@ -150,13 +76,6 @@ function showCreds(member, password, heading) {
     h('div', { class: 'row' }, h('button', { class: 'btn pri', onclick: () => copy(text) }, 'Copy login details'), h('button', { class: 'btn', onclick: close }, 'Done'))]);
 }
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> origin/main
-=======
->>>>>>> 5616128 (ai_chat_bot)
 /* ---------------- accounts (people who signed up on the website) ---------------- */
 function accounts() {
   const wrap = h('div');
@@ -187,14 +106,6 @@ async function delAcct(u) {
   try { await api('/api/admin/accounts/' + u.id, { method: 'DELETE' }); toast('Account deleted'); await refresh(); } catch (e) { toast(e.message, true); }
 }
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/main
->>>>>>> origin/main
-=======
->>>>>>> 5616128 (ai_chat_bot)
 /* ---------------- members ---------------- */
 function members() {
   const wrap = h('div');
@@ -204,12 +115,6 @@ function members() {
     h('thead', {}, h('tr', {}, ['Member', 'Role', 'Visible', 'Projects', ''].map((t, i) => h('th', { class: i > 1 && i < 4 ? 'hide' : '' }, t)))),
     h('tbody', {}, S.members.map((m) => h('tr', { 'data-user': m.username },
       h('td', {}, h('div', { class: 'who' }, avatar(m), h('div', {}, h('b', {}, m.display_name), h('small', {}, '@' + m.username)))),
-<<<<<<< HEAD
-      h('td', {}, m.role),
-      h('td', { class: 'hide' }, h('span', { class: 'pill ' + (m.is_public ? 'on' : 'off') }, m.is_public ? 'Public' : 'Hidden')),
-      h('td', { class: 'hide' }, String(m.project_count)),
-      h('td', {}, h('div', { class: 'actions' },
-=======
       h('td', {}, m.role, m.status !== 'active' ? h('span', { class: 'pill off', style: 'margin-left:.5rem;color:var(--or)' }, m.status === 'pending' ? 'Requested access' : 'Suspended') : null, m.google_email ? h('br') : null, m.google_email ? h('small', { class: 'muted' }, m.google_email) : null),
       h('td', { class: 'hide' }, h('span', { class: 'pill ' + (m.is_public ? 'on' : 'off') }, m.is_public ? 'Public' : 'Hidden')),
       h('td', { class: 'hide' }, String(m.project_count)),
@@ -217,17 +122,13 @@ function members() {
         m.status === 'pending' ? h('button', { class: 'btn sm pri', 'data-act': 'approve', onclick: () => setStatus(m, 'active', 'Approved. They can now sign in with Google.') }, 'Approve') : null,
         m.status === 'pending' ? h('button', { class: 'btn sm dng', onclick: () => setStatus(m, 'suspended', 'Request declined') }, 'Decline') : null,
         m.status === 'active' ? h('button', { class: 'btn sm', onclick: () => setStatus(m, 'suspended', 'Member suspended') }, 'Suspend') : m.status === 'suspended' ? h('button', { class: 'btn sm', onclick: () => setStatus(m, 'active', 'Member restored') }, 'Restore') : null,
->>>>>>> 5616128 (ai_chat_bot)
         h('a', { class: 'btn sm', href: '/m/' + m.username, target: '_blank', rel: 'noopener' }, 'View'),
         h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editMember(m) }, 'Edit'),
         h('button', { class: 'btn sm', 'data-act': 'reset', onclick: () => resetPw(m) }, 'Reset password'),
         h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delMember(m) }, 'Delete')))))))));
   return wrap;
 }
-<<<<<<< HEAD
-=======
 async function setStatus(m, status, msg) { try { await api('/api/admin/members/' + m.id, { method: 'PATCH', body: { status } }); toast(msg); await refresh(); } catch (e) { toast(e.message, true); } }
->>>>>>> 5616128 (ai_chat_bot)
 const ROLE_OPTS = [['president', 'President'], ['vice_president', 'Vice President'], ['general_secretary', 'General Secretary'], ['technical', 'Technical Department'], ['designing', 'Designing Department'], ['social_media', 'Social Media Department'], ['editor', 'Editor']];
 const DEPT_ROLES = ['technical', 'designing', 'social_media'];
 const roleFields = (cur) => [
@@ -265,11 +166,8 @@ function editMember(m) {
     { k: 'github', l: 'GitHub (username or link)' }, { k: 'linkedin', l: 'LinkedIn (link or in/handle)' },
     { k: 'links', l: 'Other links', t: 'links', hint: 'One per line: Label | https://…' },
     { k: 'sort_order', l: 'Order on the website', t: 'number', hint: 'Lower numbers come first' },
-<<<<<<< HEAD
-=======
     { k: 'google_email', l: 'Google email (optional)', hint: 'Lets this member sign in with that Google account. They still need the status below to be Active.' },
     { k: 'status', l: 'Status', t: 'select', opts: [['active', 'Active'], ['pending', 'Waiting for approval'], ['suspended', 'Suspended']] },
->>>>>>> 5616128 (ai_chat_bot)
     { k: 'is_public', l: 'Show on the public website', t: 'check' }],
     onSubmit: async (v) => { const { username, pos, level, ...rest } = v; await api('/api/admin/members/' + m.id, { method: 'PATCH', body: { ...rest, ...(pos ? roleBody({ pos, level }) : {}) } }); toast('Member saved'); await refresh(); } });
   const p = document.querySelector('[data-k=pos]'); if (p) { const fm = p.closest('form') || document; syncLevel(fm); p.addEventListener('change', () => syncLevel(fm)); }
@@ -291,13 +189,10 @@ function projects() {
     S.members.map((m) => h('option', { value: m.id, selected: S.pf === m.id }, m.display_name)));
   sel.value = S.pf;
   wrap.append(h('div', { class: 'head' }, h('h2', {}, 'Projects'), h('div', { class: 'row' }, sel, h('button', { class: 'btn pri', id: 'new-project', onclick: () => editProject() }, '+ New project'))));
-<<<<<<< HEAD
-=======
   const queue = S.projects.filter((p) => p.status === 'pending');
   if (queue.length) wrap.append(h('div', { class: 'card', style: 'margin-bottom:1.2rem;border-color:var(--or)' }, h('h3', { style: 'margin:0 0 .8rem;font:800 .9rem var(--d);letter-spacing:.08em;text-transform:uppercase' }, `Needs review (${queue.length})`),
     queue.map((p) => h('div', { class: 'row', style: 'justify-content:space-between;padding:.6rem 0;border-top:1px solid var(--line)', 'data-review': p.title }, h('div', {}, h('b', {}, p.title), h('br'), h('small', { class: 'muted' }, mname(p.member_id) + ' · ' + (p.description || '').slice(0, 120))),
       h('div', { class: 'actions' }, h('button', { class: 'btn sm pri', 'data-act': 'approve', onclick: () => reviewProject(p, 'approve') }, 'Approve'), h('button', { class: 'btn sm dng', 'data-act': 'reject', onclick: () => reviewProject(p, 'reject') }, 'Send back'))))));
->>>>>>> 5616128 (ai_chat_bot)
   const list = S.projects.filter((p) => !S.pf || (S.pf === 'club' ? !p.member_id : p.member_id === S.pf));
   if (!list.length) { wrap.append(h('div', { class: 'card empty' }, 'No projects here yet.')); return wrap; }
   wrap.append(h('p', { class: 'muted' }, 'Projects marked “On home page” appear in the website’s Projects section. Every member project always appears on that member’s profile.'),
@@ -307,19 +202,11 @@ function projects() {
         h('td', {}, p.image_url ? h('img', { class: 'thumb', src: p.image_url, alt: '' }) : h('div', { class: 'thumb' })),
         h('td', {}, h('b', {}, p.title), h('br'), h('small', { class: 'muted' }, (p.tags || []).join(' · '))),
         h('td', { class: 'hide' }, mname(p.member_id)),
-<<<<<<< HEAD
-        h('td', {}, h('span', { class: 'pill ' + (p.featured ? 'on' : 'off') }, p.featured ? 'On home page' : 'Profile only')),
-=======
         h('td', {}, p.status && p.status !== 'published' ? h('span', { class: 'pill off', style: 'color:var(--or)' }, p.status === 'pending' ? 'Needs review' : 'Sent back') : h('span', { class: 'pill ' + (p.featured ? 'on' : 'off') }, p.featured ? 'On home page' : 'Profile only')),
->>>>>>> 5616128 (ai_chat_bot)
         h('td', {}, h('div', { class: 'actions' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editProject(p) }, 'Edit'),
           h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delProject(p) }, 'Delete')))))))));
   return wrap;
 }
-<<<<<<< HEAD
-function editProject(p) {
-  const v = p || { featured: true, member_id: '', sort_order: (S.projects.length + 1) * 10 };
-=======
 function reviewProject(p, decision) {
   const go = async (note) => { try { await api(`/api/admin/projects/${p.id}/review`, { method: 'POST', body: { decision, note } }); toast(decision === 'approve' ? 'Project published' : 'Sent back to the member'); await refresh(); } catch (e) { toast(e.message, true); } };
   if (decision === 'approve') return go('');
@@ -327,24 +214,23 @@ function reviewProject(p, decision) {
 }
 function editProject(p) {
   const v = p || { featured: true, status: 'published', member_id: '', sort_order: (S.projects.length + 1) * 10 };
->>>>>>> 5616128 (ai_chat_bot)
-  form({ title: p ? 'Edit project' : 'New project', values: { ...v, member_id: v.member_id || '' }, fields: [
+  form({ title: p ? 'Edit project' : 'New project', values: { ...v, member_id: v.member_id || '' }, preview: (d) => GRP.projectPreview(d, (S.members.find((m) => m.id === d.member_id) || {}).display_name || 'Geek Room'), fields: [
     { k: 'image_url', l: 'Cover image', t: 'image', kind: 'project', member: () => v.member_id || '' },
     { k: 'title', l: 'Title', req: true, max: 80, hint: 'Tip: “Petit.OS” or “Null Room” will style the last part in orange on the website' },
     { k: 'description', l: 'Description', t: 'textarea', max: 400 },
     { k: 'tags', l: 'Tags', t: 'tags', hint: 'Comma separated, up to 6' },
-    { k: 'url', l: 'Live link' }, { k: 'repo_url', l: 'Code link (GitHub)' },
+    { k: 'url', l: 'Live link', hint: 'Use the https:// address of the running site' },
+    { k: 'live_preview', l: 'Show the live website as the card preview (instead of the cover image)', t: 'check' },
+    { k: 'repo_url', l: 'Code link (GitHub)' },
     { k: 'member_id', l: 'Owner', t: 'select', opts: [['', 'Chapter (Geek Room)'], ...S.members.map((m) => [m.id, m.display_name])] },
-<<<<<<< HEAD
-=======
     { k: 'status', l: 'Status', t: 'select', opts: [['published', 'Published'], ['pending', 'Needs review'], ['rejected', 'Sent back']] },
->>>>>>> 5616128 (ai_chat_bot)
     { k: 'featured', l: 'Show on the home page', t: 'check' },
     { k: 'sort_order', l: 'Order', t: 'number' }],
     onSubmit: async (d) => {
       d.member_id = d.member_id || null;
-      await api(p ? '/api/admin/projects/' + p.id : '/api/admin/projects', { method: p ? 'PATCH' : 'POST', body: d });
-      toast('Project saved'); await refresh();
+      const r = await api(p ? '/api/admin/projects/' + p.id : '/api/admin/projects', { method: p ? 'PATCH' : 'POST', body: d });
+      if (r && r.live_preview && !r.embed_ok) { modal((close) => [h('h2', {}, 'Saved, but the live preview cannot show'), h('p', {}, r.embed_note), h('p', { class: 'muted' }, 'The card uses the cover image (or the default art) until that site allows it.'), h('button', { class: 'btn', onclick: close }, 'OK')]); } else toast('Project saved');
+      await refresh();
     } });
 }
 async function delProject(p) {
@@ -376,10 +262,7 @@ function editEvent(e) {
     { k: 'event_date', l: 'Date', t: 'date' }, { k: 'start_time', l: 'Time', ph: '10:00 AM', max: 30 },
     { k: 'venue', l: 'Venue', ph: 'Main Lab, BVIMR', max: 100 },
     { k: 'description', l: 'About this event', t: 'textarea', max: 1200, hint: 'Shown in the event details and the registration form' },
-<<<<<<< HEAD
-=======
     { k: 'recap', l: 'Recap (after the event)', t: 'textarea', max: 1200, hint: 'Optional. Shown for past events: what happened, winners, photos link.' },
->>>>>>> 5616128 (ai_chat_bot)
     { k: 'registration_open', l: 'Registration open (people can sign up on the website)', t: 'check' },
     { k: 'capacity', l: 'Spots', t: 'number', hint: 'Leave empty for unlimited. When full, new sign-ups join a waitlist and move up automatically if someone cancels.' },
     { k: 'reg_deadline', l: 'Last day to register', t: 'date', hint: 'Optional. Defaults to the event day.' },

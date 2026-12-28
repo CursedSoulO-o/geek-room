@@ -74,7 +74,7 @@ test('assistant, knowledge, Google sign-in, review and audit', async (t) => {
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id_token: `x.${body}.y` }));
     });
   });
-  const srv = await start({ DATA_DIR: path.join(tmp, 'data'), ADMIN_PASSWORD: 'test-admin-passphrase', BACKUP_TIME: '00:00', SEED_SAMPLE: 'on',
+  const srv = await start({ DATA_DIR: path.join(tmp, 'data'), ADMIN_PASSWORD: 'test-admin-passphrase', BACKUP_TIME: '00:00', SEED_SAMPLE: 'on', EMBED_CHECK: 'off',
     GOOGLE_CLIENT_ID: GID, GOOGLE_CLIENT_SECRET: 'shh', GOOGLE_TOKEN_URL: `http://127.0.0.1:${google.address().port}/token`, GOOGLE_AUTH_URL: 'http://127.0.0.1:1/auth' });
   t.after(async () => { await srv.stop(); model.close(); google.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
@@ -95,6 +95,27 @@ test('assistant, knowledge, Google sign-in, review and audit', async (t) => {
     assert.equal(none.at(-1).mode, 'not_found'); assert.match(answerText(none), /couldn't find/);
     assert.equal((await guest.post('/api/chat', { message: '' })).status, 400);
     assert.equal((await guest.post('/api/chat', { message: 'x'.repeat(601) })).status, 400);
+  });
+
+  await t.test('"any event update?" lists upcoming events only, and typos or follow-ups do not pull in unrelated events', async () => {
+    const mk = await admin.post('/api/admin/projects', { title: 'Bharti AI', description: 'An academic assistant for students.', status: 'published', url: '', tags: ['AI'] });
+    assert.ok([200, 201].includes(mk.status), JSON.stringify(mk.data));
+    await sleep(2200); // website knowledge rebuilds shortly after a change
+    const ask = async (message, history) => { const evs = events((await guest.post('/api/chat', { message, history })).data); return { evs, text: answerText(evs), mode: evs.at(-1).mode }; };
+    const up = await ask('Any event update?');
+    assert.equal(up.mode, 'retrieval_only'); assert.match(up.text, /upcoming Geek Room events, soonest first/);
+    assert.ok(!/This event has finished/.test(up.text), 'finished events are not listed as updates');
+    const dates = [...up.text.matchAll(/\*\*Date:\*\* (\d+) (\w+) (\d{4})/g)].map((m) => Date.parse(`${m[1]} ${m[2]} ${m[3]} UTC`));
+    assert.ok(dates.length >= 2 && dates.every((d, i) => !i || d >= dates[i - 1]), 'sorted soonest first: ' + up.text);
+    // the typo "Bharit" finds the project; the earlier event question must not be borrowed for it
+    const b = await ask('Bharit AI', [{ role: 'user', content: 'Any event update?' }, { role: 'assistant', content: up.text }]);
+    assert.match(b.text, /Bharti AI/, b.text); assert.ok(!/Date:\*\*/.test(b.text), 'no unrelated events: ' + b.text);
+    // a short unrelated word must not match inside other words ("ai" in "maintainers")
+    const z = await ask('ai zzz');
+    assert.ok(!/maintainers/.test(z.text), z.text);
+    // a real follow-up still works
+    const f = await ask('when is it?', [{ role: 'user', content: 'Tell me about the Hack the Room hackathon' }]);
+    assert.match(f.text, /Hack the Room/);
   });
 
   await t.test('provider, key and test connection; the key is never returned', async () => {
@@ -159,6 +180,16 @@ test('assistant, knowledge, Google sign-in, review and audit', async (t) => {
     assert.ok(!(await pub()).includes('Review Me'));
     await admin.put('/api/admin/access', { review_required: false });
     assert.equal((await member.post('/api/me/projects', { title: 'No Review', description: 'Goes straight up.' })).data.status, 'published');
+  });
+
+  await t.test('live website preview on a project card', async () => {
+    const mk = (b) => admin.post('/api/admin/projects', { title: 'Live Site', description: 'Shows the running site.', featured: true, ...b });
+    assert.equal((await mk({ url: 'https://example.com/app', live_preview: true })).status, 201);
+    const home = await (await fetch(srv.base + '/')).text();
+    assert.match(home, /<a class="im tilt live"[^>]*href="https:\/\/example\.com\/app"[^>]*><iframe src="https:\/\/example\.com\/app"[^>]*sandbox="[^"]*"/);
+    assert.equal((await fetch(srv.base + '/')).headers.get('x-frame-options'), 'SAMEORIGIN', 'the site can preview itself but no one else can frame it');
+    await admin.post('/api/admin/projects', { title: 'Plain Http', description: 'x', featured: true, url: 'http://example.org/', live_preview: true });
+    assert.ok(!(await (await fetch(srv.base + '/')).text()).includes('src="http://example.org'), 'only https sites are embedded');
   });
 
   await t.test('Google sign-in: an unknown account is only a request until approved; suspended is blocked', async () => {

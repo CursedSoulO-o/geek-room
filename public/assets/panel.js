@@ -81,8 +81,9 @@
 
   // Generic slide-in form. fields: [{k,l,t,req,hint,ph,opts,kind,member,readonly}]
   // t: text | textarea | url | number | date | check | select | image | tags | links
-  function form({ title, fields, values = {}, submitLabel = 'Save', onSubmit, note }) {
+  function form({ title, fields, values = {}, submitLabel = 'Save', onSubmit, note, preview }) {
     const st = { ...values };
+    let upd = () => {}; // live preview refresher (set below)
     const fm = h('form', { novalidate: true });
     const err = h('p', { class: 'ferr', role: 'alert' });
     const save = h('button', { class: 'btn pri', type: 'submit' }, submitLabel);
@@ -98,7 +99,7 @@
       }
       if (f.t === 'image') {
         const prev = h('div', { class: 'prev' + (f.kind === 'avatar' ? '' : ' wide') }, 'No image');
-        const show = () => { prev.replaceChildren(); if (st[f.k]) prev.append(h('img', { src: st[f.k], alt: '', style: 'width:100%;height:100%;object-fit:cover' })); else prev.textContent = 'No image'; };
+        const show = () => { upd(); prev.replaceChildren(); if (st[f.k]) prev.append(h('img', { src: st[f.k], alt: '', style: 'width:100%;height:100%;object-fit:cover' })); else prev.textContent = 'No image'; };
         const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
         const pick = h('button', { type: 'button', class: 'btn sm', onclick: () => file.click() }, 'Choose image');
         const del = h('button', { type: 'button', class: 'btn sm dng', onclick: () => { st[f.k] = ''; show(); } }, 'Remove');
@@ -130,6 +131,12 @@
       inp.dataset.k = f.k;
     });
 
+    let box = null;
+    if (preview) {
+      box = h('div', { class: 'pvbox' });
+      upd = () => { const out = { ...st }; fields.forEach((f) => { const r = st[Symbol.for(f.k)]; if (r) out[f.k] = r(); }); try { box.replaceChildren(h('small', { class: 'pvl' }, 'Live preview: how it looks on the website'), preview(out)); } catch { /* keep the last preview */ } };
+      fm.addEventListener('input', upd); fm.addEventListener('change', upd);
+    }
     fm.append(err, h('div', { class: 'row' }, save, h('button', { type: 'button', class: 'btn', onclick: close }, 'Cancel')));
     fm.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = ''; save.disabled = true;
@@ -138,11 +145,26 @@
       for (const f of fields) if (f.req && (out[f.k] === '' || out[f.k] == null)) { err.textContent = `${f.l} is required`; save.disabled = false; return; }
       try { await onSubmit(out); close(); } catch (ex) { err.textContent = ex.message; save.disabled = false; }
     });
-    const dr = h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h2', {}, title), note ? h('p', { class: 'muted' }, note) : null, fm);
+    const dr = h('aside', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h2', {}, title), note ? h('p', { class: 'muted' }, note) : null, box, fm);
+    if (preview) { dr.classList.add('wide'); upd(); }
     document.body.append(dr); requestAnimationFrame(() => dr.classList.add('on'));
     const first = fm.querySelector('input:not([type=checkbox]):not([hidden]),textarea'); if (first) setTimeout(() => first.focus(), 300);
     return { close, fm };
   }
 
-  window.GRP = { $, h, api, toast, uploadImage, form, modal, confirmBox, copy, avatar, initials };
+  // Same look as a project card on the website (title split rule, tags, cover, numeral).
+  function projectPreview(v, owner) {
+    const t = String(v.title || '').trim(), m = t.match(/^(.*?)([ .][^ .]+)$/);
+    const tags = (Array.isArray(v.tags) ? v.tags : String(v.tags || '').split(',')).map((x) => String(x).trim()).filter(Boolean).slice(0, 6);
+    const link = (u, l) => (u ? h('span', { class: 'pvlk' }, l + ' ↗') : null);
+    return h('article', { class: 'pvcard' },
+      h('span', { class: 'pvno' }, '01'),
+      v.live_preview && /^https:\/\//.test(v.url || '') ? h('div', { class: 'pvim live' }, h('iframe', { src: v.url, loading: 'lazy', sandbox: 'allow-scripts allow-same-origin allow-forms', referrerpolicy: 'no-referrer', tabindex: '-1', title: 'Live preview' }), h('span', {}, 'Live preview')) : v.image_url ? h('img', { class: 'pvim', src: v.image_url, alt: '' }) : h('div', { class: 'pvim empty' }, 'Cover image'),
+      h('h3', {}, t ? (m && m[1] ? [m[1], h('em', {}, m[2])] : t) : 'Project title'),
+      h('p', {}, v.description || 'A short description shows here.'),
+      h('div', {}, tags.length ? tags.map((x) => h('span', { class: 'pvt' }, x)) : h('span', { class: 'pvt off' }, 'tags')),
+      h('div', { class: 'pvmeta' }, owner ? 'By ' + owner : null, link(v.url, 'Live'), link(v.repo_url, 'Code')));
+  }
+
+  window.GRP = { projectPreview, $, h, api, toast, uploadImage, form, modal, confirmBox, copy, avatar, initials };
 })();
