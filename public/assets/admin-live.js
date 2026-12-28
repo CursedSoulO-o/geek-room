@@ -178,13 +178,14 @@
       }
       .gr-stat-chip.manual{color:#ff845e;border-color:rgba(255,90,42,.5)}
       body.gr-editing #cr,body.gr-editing #cd{opacity:0 !important;pointer-events:none !important}
-      body.gr-editing,body.gr-editing *{cursor:auto}
-      body.gr-editing [data-edit]{cursor:text}
+      body.gr-editing,body.gr-editing *{cursor:auto !important}
+      body.gr-editing [data-edit]{cursor:text !important}
       body.gr-editing [data-edit-img]{position:relative;outline:1.5px dashed rgba(25,198,214,.75);outline-offset:3px;cursor:pointer !important}
       body.gr-editing [data-edit-img]::after{content:'CLICK TO SWAP IMAGE';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:6px 10px;border-radius:3px;background:rgba(11,13,15,.92);border:1px solid #19c6d6;color:#d6fafd;font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.09em;white-space:nowrap;pointer-events:none;opacity:.88;transition:opacity .15s,background .15s}
       body.gr-editing [data-edit-img]:hover::after{opacity:1;background:#19c6d6;color:#051014}
-      body.gr-editing #gr-live-bar button,body.gr-editing #gr-live-bar a{cursor:pointer}
-      body.gr-editing #gr-live-bar .gr-grip{cursor:grab}
+      body.gr-editing #gr-live-bar button,body.gr-editing #gr-live-bar a,body.gr-editing #gr-hist-pop button{cursor:pointer !important}
+      body.gr-editing #gr-live-bar .gr-grip{cursor:grab !important}
+      body.gr-editing #gr-live-bar.is-dragging .gr-grip{cursor:grabbing !important}
       #gr-hist-pop{position:fixed;z-index:2147483001;width:300px;max-width:calc(100vw - 24px);max-height:320px;overflow-y:auto;background:#0b0d0f;border:1px solid rgba(255,255,255,.18);border-top:2px solid #19c6d6;border-radius:4px;box-shadow:0 18px 44px rgba(0,0,0,.72);padding:8px;font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#e6edf3}
       #gr-hist-pop .gr-hh{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 8px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:6px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#94a3b8}
       #gr-hist-pop .gr-hh button{background:none;border:0;color:#94a3b8;cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
