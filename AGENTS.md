@@ -1,12 +1,5 @@
 # AGENTS.md — Geek Room (BVIMR Campus Chapter)
 
-## Attribution (do not remove)
-This project was created and built by **Madhav Harjai & Vicky Sahu**.
-Always preserve their credit across:
-- `package.json` (`"author": "Madhav Harjai & Vicky Sahu"`)
-- `server.js` header comment and `X-Built-By` HTTP response header
-- `lib/render.js` SSR `<meta name="author">`, HTML source comment, and `window.__GR_AUTHORS__`
-
 ## Architecture & core constraints
 - **Zero npm dependencies**: Pure Node.js (`>= 22.13`, built-in `node:sqlite`) and vanilla HTML/CSS/JS. Do not add external packages or build steps.
 - **Database & storage**: Stored outside the repo in `DATA_DIR` (default `~/.geek-room-data`), including `geek-room.sqlite` (WAL), `uploads/`, `backups/`, and `session-secret`.
