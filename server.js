@@ -1,3 +1,4 @@
+// Built by Madhav Harjai & Vicky Sahu — Geek Room (BVIMR Campus Chapter)
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -103,7 +104,7 @@ if (PROD || env.TRUST_PROXY) app.set('trust proxy', 1); // behind the Cloudflare
 app.get('/health', (req, res) => res.type('text/plain').set('Cache-Control', 'no-store').send('ok'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/assets/favicon.svg'));
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Built-By': 'Madhav Harjai & Vicky Sahu' });
   next();
 });
 

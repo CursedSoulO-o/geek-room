@@ -3,6 +3,7 @@
   "version": "1.2.0",
   "private": true,
   "description": "Geek Room, BVIMR campus chapter: public site + admin panel + member panels (Node + local SQLite, no npm dependencies)",
+  "author": "Madhav Harjai & Vicky Sahu",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
