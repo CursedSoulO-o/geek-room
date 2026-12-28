@@ -39,7 +39,7 @@
 
   function view() {
     const root = h('div', { class: 'ly-root' }, h('p', { class: 'muted' }, 'Loading layout builder…'));
-    let state = { layout: null, templates: [], projects: [], dirty: false, saving: false };
+    let state = { layout: null, templates: [], projects: [], history: [], hasDraft: false, dirty: false, saving: false };
 
     const markDirty = () => {
       state.dirty = true;
@@ -477,8 +477,65 @@
         projList.append(h('div', { class: 'card empty' }, 'No published projects yet.'));
       }
 
+      // Amber banner if an unpublished draft exists from the on-page live editor
+      const draftBanner = state.hasDraft
+        ? h('div', { class: 'card', style: 'margin-bottom:1.1rem;border-color:var(--or);background:rgba(255,90,42,.08);display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
+            h('div', {},
+              h('b', { style: 'color:var(--or);letter-spacing:.08em;text-transform:uppercase;font-size:.78rem' }, 'Unpublished draft on /'),
+              h('div', { class: 'muted', style: 'font-size:.74rem;margin-top:.2rem' }, 'Edits made with the on-page live editor are saved as a draft. Publish or discard them before overwriting from this tab.')),
+            h('div', { class: 'row' },
+              h('a', { class: 'btn sm', href: '/?preview=draft', target: '_blank', rel: 'noopener' }, 'Preview draft ↗'),
+              h('button', { class: 'btn sm pri', type: 'button', onclick: async () => {
+                try {
+                  const res = await api('/api/admin/layout/publish', { method: 'POST', body: {} });
+                  state.layout = res.layout;
+                  state.hasDraft = false;
+                  state.dirty = false;
+                  toast('Draft published live');
+                  await reloadMeta();
+                  draw();
+                } catch (e) { toast(e.message, true); }
+              } }, 'Publish draft'),
+              h('button', { class: 'btn sm dng', type: 'button', onclick: async () => {
+                if (!(await confirmBox('Discard draft?', 'Delete the unpublished draft from the on-page editor?', 'Discard'))) return;
+                try {
+                  await api('/api/admin/layout/draft', { method: 'DELETE' });
+                  state.hasDraft = false;
+                  toast('Draft discarded');
+                  draw();
+                } catch (e) { toast(e.message, true); }
+              } }, 'Discard')))
+        : null;
+
+      // Revision history card (one-click rollback)
+      const histBox = h('div', { class: 'ly-list' });
+      if (state.history.length) {
+        state.history.forEach((rev) => {
+          const when = new Date(rev.at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+          histBox.append(h('div', { class: 'ly-item' },
+            h('div', { class: 'ly-meta' },
+              h('div', { class: 'ly-title' }, h('b', {}, rev.label), ' ', h('span', { class: 'pill off', style: 'font-size:.58rem' }, when)),
+              h('small', { class: 'muted' }, rev.summary || '')),
+            h('div', { class: 'ly-ctrls' },
+              h('button', { class: 'btn sm', type: 'button', onclick: async () => {
+                if (!(await confirmBox('Rollback layout?', `Restore "${rev.label}" (${when}) to the live home page? The current live version will be saved in history.`, 'Rollback'))) return;
+                try {
+                  const res = await api('/api/admin/layout/rollback', { method: 'POST', body: { id: rev.id } });
+                  state.layout = res.layout;
+                  state.dirty = false;
+                  toast('Rolled back & live');
+                  await reloadMeta();
+                  draw();
+                } catch (e) { toast(e.message, true); }
+              } }, 'Rollback'))));
+        });
+      } else {
+        histBox.append(h('div', { class: 'card empty' }, 'No previous published versions yet. Snapshots appear automatically whenever you save or publish.'));
+      }
+
       root.replaceChildren(
         topBar,
+        draftBanner,
         h('p', { class: 'muted', style: 'margin:0 0 1rem' }, 'Drag sections to reshuffle the home page, toggle visibility or theme, edit copy, or add new template blocks. Click Save layout to publish live.'),
         heroCard,
         copyCard,
@@ -488,13 +545,27 @@
         h('div', { class: 'head', style: 'margin:2rem 0 .6rem' },
           h('span', { style: 'font:800 .78rem var(--d);letter-spacing:.1em;text-transform:uppercase' }, `Home Screen Projects (${featuredCount} shown)`),
           h('small', { class: 'muted' }, 'Changes save instantly')),
-        projList);
+        projList,
+        h('div', { class: 'head', style: 'margin:2rem 0 .6rem' },
+          h('span', { style: 'font:800 .78rem var(--d);letter-spacing:.1em;text-transform:uppercase' }, `Revision History (${state.history.length})`),
+          h('small', { class: 'muted' }, 'Last 8 published versions')),
+        histBox);
     };
 
-    api('/api/admin/layout').then((res) => {
+    const reloadMeta = async () => {
+      try {
+        const [dr, hr] = await Promise.all([api('/api/admin/layout/draft'), api('/api/admin/layout/history')]);
+        state.hasDraft = !!dr.hasDraft;
+        state.history = hr.history || [];
+      } catch {}
+    };
+
+    Promise.all([api('/api/admin/layout'), api('/api/admin/layout/draft'), api('/api/admin/layout/history')]).then(([res, dr, hr]) => {
       state.layout = res.layout;
       state.templates = res.templates || [];
       state.projects = res.projects || [];
+      state.hasDraft = !!dr.hasDraft;
+      state.history = hr.history || [];
       draw();
     }).catch((e) => {
       root.replaceChildren(h('div', { class: 'card empty' }, e.message));

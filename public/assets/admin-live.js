@@ -180,8 +180,21 @@
       body.gr-editing #cr,body.gr-editing #cd{opacity:0 !important;pointer-events:none !important}
       body.gr-editing,body.gr-editing *{cursor:auto}
       body.gr-editing [data-edit]{cursor:text}
+      body.gr-editing [data-edit-img]{position:relative;outline:1.5px dashed rgba(25,198,214,.75);outline-offset:3px;cursor:pointer !important}
+      body.gr-editing [data-edit-img]::after{content:'CLICK TO SWAP IMAGE';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:6px 10px;border-radius:3px;background:rgba(11,13,15,.92);border:1px solid #19c6d6;color:#d6fafd;font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.09em;white-space:nowrap;pointer-events:none;opacity:.88;transition:opacity .15s,background .15s}
+      body.gr-editing [data-edit-img]:hover::after{opacity:1;background:#19c6d6;color:#051014}
       body.gr-editing #gr-live-bar button,body.gr-editing #gr-live-bar a{cursor:pointer}
       body.gr-editing #gr-live-bar .gr-grip{cursor:grab}
+      #gr-hist-pop{position:fixed;z-index:2147483001;width:300px;max-width:calc(100vw - 24px);max-height:320px;overflow-y:auto;background:#0b0d0f;border:1px solid rgba(255,255,255,.18);border-top:2px solid #19c6d6;border-radius:4px;box-shadow:0 18px 44px rgba(0,0,0,.72);padding:8px;font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#e6edf3}
+      #gr-hist-pop .gr-hh{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 8px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:6px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#94a3b8}
+      #gr-hist-pop .gr-hh button{background:none;border:0;color:#94a3b8;cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+      #gr-hist-pop .gr-hh button:hover{color:#fff}
+      #gr-hist-pop .gr-hi{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+      #gr-hist-pop .gr-hi:last-child{border-bottom:0}
+      #gr-hist-pop .gr-hi small{display:block;font-weight:500;font-size:10px;color:#94a3b8;margin-top:2px}
+      #gr-hist-pop .gr-hi button{appearance:none;background:rgba(25,198,214,.12);border:1px solid rgba(25,198,214,.5);color:#7ef7ff;border-radius:3px;padding:4px 8px;font:700 10px/1 inherit;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;flex:0 0 auto}
+      #gr-hist-pop .gr-hi button:hover{background:#19c6d6;color:#051014}
+      #gr-hist-pop .gr-he{padding:12px 6px;font-size:10.5px;color:#94a3b8;text-align:center}
     `;
     document.head.appendChild(s);
   }
@@ -547,6 +560,13 @@
       acts.appendChild(discBtn);
     }
 
+    const histBtn = document.createElement('button');
+    histBtn.type = 'button';
+    histBtn.textContent = 'History';
+    histBtn.disabled = state.busy;
+    histBtn.addEventListener('click', toggleHistory);
+    acts.appendChild(histBtn);
+
     const adm = document.createElement('a');
     adm.className = 'gr-lk';
     adm.href = '/admin';
@@ -555,6 +575,119 @@
 
     bar.appendChild(acts);
     applyDockPos(bar);
+  }
+
+  function closeHistory() {
+    const old = document.getElementById('gr-hist-pop');
+    if (old) old.remove();
+  }
+
+  async function toggleHistory() {
+    const existing = document.getElementById('gr-hist-pop');
+    if (existing) { existing.remove(); return; }
+    const bar = document.getElementById('gr-live-bar');
+    if (!bar) return;
+    const pop = document.createElement('div');
+    pop.id = 'gr-hist-pop';
+    pop.innerHTML = '<div class="gr-hh"><span>Revision History</span><button type="button" aria-label="Close">×</button></div><div class="gr-he">Loading…</div>';
+    pop.querySelector('button').addEventListener('click', closeHistory);
+    const r = bar.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - 312, r.left)) + 'px';
+    if (r.top > 240) {
+      pop.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+    } else {
+      pop.style.top = (r.bottom + 8) + 'px';
+    }
+    document.body.appendChild(pop);
+    try {
+      const data = await api('/api/admin/layout/history');
+      const list = Array.isArray(data.history) ? data.history : [];
+      const body = pop.querySelector('.gr-he');
+      if (!list.length) {
+        body.textContent = 'No previous versions yet. Snapshots appear whenever you publish.';
+        return;
+      }
+      body.replaceWith(...list.map((rev) => {
+        const row = document.createElement('div');
+        row.className = 'gr-hi';
+        const info = document.createElement('div');
+        const t = document.createElement('div');
+        t.textContent = rev.label || 'Snapshot';
+        const sm = document.createElement('small');
+        sm.textContent = new Date(rev.at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        info.append(t, sm);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Rollback';
+        btn.addEventListener('click', async () => {
+          if (!confirm(`Restore "${rev.label}" (${sm.textContent}) live?`)) return;
+          btn.disabled = true;
+          btn.textContent = '…';
+          try {
+            await api('/api/admin/layout/rollback', 'POST', { id: rev.id });
+            toast('Rolled back live — reloading…', 'ok', 1400);
+            setTimeout(() => { location.href = '/'; }, 500);
+          } catch (e) {
+            toast('Rollback failed: ' + e.message, 'err');
+            btn.disabled = false;
+            btn.textContent = 'Rollback';
+          }
+        });
+        row.append(info, btn);
+        return row;
+      }));
+    } catch (e) {
+      const body = pop.querySelector('.gr-he');
+      if (body) body.textContent = 'Could not load history: ' + e.message;
+    }
+  }
+
+  function pickAndSwapImage(container) {
+    const path = container.getAttribute('data-edit-img');
+    if (!path || state.busy) return;
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/jpeg,image/png,image/webp';
+    inp.addEventListener('change', async () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      if (file.size > 3 * 1024 * 1024) {
+        toast('Image must be 3 MB or smaller', 'err');
+        return;
+      }
+      state.busy = true;
+      renderBar();
+      toast('Uploading image…', 'ok', 2000);
+      try {
+        const res = await fetch('/api/upload?kind=project', {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'image/jpeg', 'X-Requested-With': 'geekroom' },
+          credentials: 'same-origin',
+          body: file,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) throw new Error(data.error || 'Upload failed');
+        state.draft = state.draft || JSON.parse(JSON.stringify(state.published || {}));
+        setByPath(state.draft, path, data.url);
+        container.classList.remove('empty');
+        let img = container.querySelector('img');
+        if (!img) {
+          container.innerHTML = '';
+          img = document.createElement('img');
+          img.alt = '';
+          container.appendChild(img);
+        }
+        img.src = data.url;
+        state.dirty = true;
+        toast('Image updated in draft — click Save Draft, then Publish.', 'ok', 4200);
+      } catch (e) {
+        toast('Upload failed: ' + e.message, 'err', 4500);
+      } finally {
+        state.busy = false;
+        renderBar();
+      }
+    });
+    inp.click();
   }
 
   function wireEvents() {
@@ -573,8 +706,17 @@
     });
 
     document.addEventListener('click', (e) => {
+      const pop = document.getElementById('gr-hist-pop');
+      if (pop && !e.target.closest('#gr-hist-pop') && !e.target.closest('#gr-live-bar')) closeHistory();
       if (!state.editing) return;
-      if (e.target && e.target.closest && e.target.closest('#gr-live-bar')) return;
+      if (e.target && e.target.closest && (e.target.closest('#gr-live-bar') || e.target.closest('#gr-hist-pop'))) return;
+      const imgBox = e.target && e.target.closest && e.target.closest('[data-edit-img]');
+      if (imgBox) {
+        e.preventDefault();
+        e.stopPropagation();
+        pickAndSwapImage(imgBox);
+        return;
+      }
       const ed = e.target && e.target.closest && e.target.closest('[data-edit]');
       if (ed) {
         const interactive = ed.closest('a, button, summary');

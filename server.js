@@ -500,12 +500,32 @@ A_.get('/layout', wrap(async (req, res) => {
     projects: projects.map((p) => ({ id: p.id, title: p.title, description: p.description, image_url: p.image_url, featured: !!p.featured, sort_order: +p.sort_order || 0, tags: p.tags || [] })),
   });
 }));
+const MAX_LAYOUT_HISTORY = 8;
+async function pushLayoutHistory(prevLayout, label) {
+  if (!prevLayout) return;
+  const row = await db.select('site_settings', { eq: { key: 'home_layout_history' }, single: true });
+  const list = Array.isArray(row && row.value) ? row.value : [];
+  const entry = {
+    id: crypto.randomBytes(6).toString('hex'),
+    at: new Date().toISOString(),
+    label: String(label || 'Snapshot').slice(0, 48),
+    layout: L.sanitizeLayout(prevLayout),
+  };
+  await db.upsert('site_settings', { key: 'home_layout_history', value: [entry, ...list].slice(0, MAX_LAYOUT_HISTORY) }, 'key');
+}
+async function getCurrentPublishedLayout() {
+  const pubRow = await db.select('site_settings', { eq: { key: 'home_layout' }, single: true });
+  return pubRow && pubRow.value ? L.sanitizeLayout(pubRow.value) : null;
+}
+
 A_.put('/layout', wrap(async (req, res) => {
+  const prev = await getCurrentPublishedLayout();
   const layout = L.sanitizeLayout(req.body || {});
+  if (prev) await pushLayoutHistory(prev, 'Before layout save');
   await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
   touch(); res.json({ ok: true, layout });
 }));
-// ----- draft & publish workflow for on-page live editor -----
+// ----- draft, publish & rollback workflow for on-page live editor -----
 A_.get('/layout/draft', wrap(async (req, res) => {
   const [pubRow, draftRow] = await Promise.all([
     db.select('site_settings', { eq: { key: 'home_layout' }, single: true }),
@@ -525,6 +545,8 @@ A_.put('/layout/draft', wrap(async (req, res) => {
 A_.post('/layout/publish', wrap(async (req, res) => {
   const draftRow = await db.select('site_settings', { eq: { key: 'home_layout_draft' }, single: true });
   if (!draftRow || !draftRow.value) return fail(res, 400, 'No unpublished draft to publish');
+  const prev = await getCurrentPublishedLayout();
+  if (prev) await pushLayoutHistory(prev, 'Before publish');
   const layout = L.sanitizeLayout(draftRow.value);
   await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
   await db.remove('site_settings', { key: 'home_layout_draft' });
@@ -534,7 +556,34 @@ A_.delete('/layout/draft', wrap(async (req, res) => {
   await db.remove('site_settings', { key: 'home_layout_draft' });
   res.json({ ok: true, hasDraft: false });
 }));
+A_.get('/layout/history', wrap(async (req, res) => {
+  const row = await db.select('site_settings', { eq: { key: 'home_layout_history' }, single: true });
+  const list = Array.isArray(row && row.value) ? row.value : [];
+  res.json({
+    history: list.map((it) => ({
+      id: it.id,
+      at: it.at,
+      label: it.label,
+      summary: `${(it.layout && it.layout.hero && it.layout.hero.line1) || 'GEEK'} ${(it.layout && it.layout.hero && it.layout.hero.line2) || 'ROOM.'} · ${(it.layout && Array.isArray(it.layout.sections) ? it.layout.sections.length : 0)} sections`,
+    })),
+  });
+}));
+A_.post('/layout/rollback', wrap(async (req, res) => {
+  const id = String((req.body || {}).id || '');
+  if (!id) return fail(res, 400, 'Revision id is required');
+  const row = await db.select('site_settings', { eq: { key: 'home_layout_history' }, single: true });
+  const list = Array.isArray(row && row.value) ? row.value : [];
+  const target = list.find((it) => it.id === id);
+  if (!target || !target.layout) return fail(res, 404, 'Revision not found');
+  const prev = await getCurrentPublishedLayout();
+  if (prev) await pushLayoutHistory(prev, 'Before rollback');
+  const layout = L.sanitizeLayout(target.layout);
+  await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
+  touch(); res.json({ ok: true, layout });
+}));
 A_.post('/layout/reset', wrap(async (req, res) => {
+  const prev = await getCurrentPublishedLayout();
+  if (prev) await pushLayoutHistory(prev, 'Before reset');
   const layout = L.DEFAULT_LAYOUT();
   await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
   touch(); res.json({ ok: true, layout });
