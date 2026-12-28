@@ -1,86 +1,97 @@
-# Geek Room: website + admin panel + member panels
+<p align="center">
+  <img src="./docs/geek-room-3d.svg" alt="GEEK ROOM. — BVIMR Campus Chapter" width="100%" />
+</p>
 
-Public site (no login) · `/admin` for the admin · `/member` for each member · `/m/<user-id>` public profile pages.
+<p align="center">
+  <b>Public site</b> (no login) · <b><code>/admin</code></b> control panel · <b><code>/member</code></b> dashboard · <b><code>/m/&lt;user-id&gt;</code></b> public profiles
+</p>
 
-Node + a local **SQLite** file. **No npm dependencies** (nothing to install, no native modules, no external database), so it
-runs as it is on the phone server. Needs **Node 22.13 or newer** (uses the built-in `node:sqlite`).
+---
 
-## Deploy on the phone server (Phone Ops → Deploy)
+Built with **Node.js (>= 22.13)** and the built-in **`node:sqlite`** module — **zero npm dependencies**, zero build step, and runs straight out of the box locally or on a phone server.
 
-1. Drop `Proto_13.zip` into the Deploy tab. It runs `npm install` (nothing to download), no build step, then `npm start`.
-2. In **Environment** set `PORT` to a free port (for example `3210`; Bharti AI and other apps use others). If you forget, the app picks the first free port from 3210 and prints which one in the log. Then optionally:
-   - `NODE_ENV=production` (Secure cookies; trusts the tunnel's client IP)
-   - `ADMIN_PASSWORD` (a long passphrase). If you skip it, a random admin password is printed **once** in the deploy/app log on first start.
-   - `ADMIN_USERNAME` (default `admin`)
-3. The deploy goes live when `GET /health` answers 200. Open `/admin` and log in.
+```text
+  ██████╗ ███████╗███████╗██╗  ██╗    ██████╗  ██████╗  ██████╗ ███╗   ███╗
+ ██╔════╝ ██╔════╝██╔════╝██║ ██╔╝    ██╔══██╗██╔═══██╗██╔═══██╗████╗ ████║
+ ██║  ███╗█████╗  █████╗  █████╔╝     ██████╔╝██║   ██║██║   ██║██╔████╔██║
+ ██║   ██║██╔══╝  ██╔══╝  ██╔═██╗     ██╔══██╗██║   ██║██║   ██║██║╚██╔╝██║
+ ╚██████╔╝███████╗███████╗██║  ██╗    ██║  ██║╚██████╔╝╚██████╔╝██║ ╚═╝ ██║
+  ╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝    ╚═╝  ╚═╝ ╚═════╝  ╚═════╝ ╚═╝     ╚═╝
+```
 
-First start on an empty database loads the default Geek Room content (6 members, 4 projects, 5 events…) and prints
-the members' **temporary passwords once** in the log. Members must change them at first login. Set `SEED_SAMPLE=off` for an empty site.
+## Highlights
+
+- **On-page Live Visual Editor** — Log into `/admin`, then visit `/` to get a movable, draggable bottom-left admin dock. Click **Edit** to edit headlines, copy, section labels, and stats right on the live page.
+  - **Draft → Publish workflow** — **Save Draft** stores changes in `site_settings.home_layout_draft` without changing the live public site (`/?preview=draft` previews it for admins only). Click **Publish** when you're ready to push it live.
+  - **Auto-calculating stats** — `Members`, `Events`, and `Projects` default to `auto`, counting directly from SQLite (all published projects across all active public users + chapter projects). Type any number to override, or type `auto` / clear to return to live counting.
+- **No-Code Layout Builder (`/admin` → Layout)** — Drag-and-drop section reordering, light/dark theme toggle, show/hide, site-wide text & branding, Home Screen Projects picker, and 6 pre-styled safe templates (`Text + Button`, `Cards Grid`, `Two-Column Split`, `Stats Row`, `FAQ Accordion`, `Media / Embed`) with slide-out live hover previews.
+- **Apple Liquid Glass Cursor** — Crisp zero-blur optical glass cursor (`public/assets/glass-cursor.js`) with magnetic pill/box morphing and hover zoom across both the public site and `/admin`.
+- **AI Assistant & Knowledge Base** — Grounded chat widget answering only from approved docs (PDF, Word, text, Markdown, CSV, JSON, HTML, web pages) with citations, members-only isolation, and encrypted server-side API keys. Works without a model key by quoting best matching passages.
+- **Member Portal & Project Review** — Approval workflows for new accounts and submitted projects, live HTTPS iframe preview checks, audit trail, rate limiting, and dark custom scrollbars across panels.
+
+## Quick start (local)
+
+### PowerShell
+```powershell
+$env:DATA_DIR = "$env:TEMP\geekroom-dev"
+$env:ADMIN_PASSWORD = "dev-passphrase-change-me"
+$env:PORT = "3210"
+npm start
+```
+
+### Bash / macOS / Linux
+```bash
+DATA_DIR=/tmp/geekroom-dev ADMIN_PASSWORD=dev-passphrase-change-me PORT=3210 npm start
+```
+
+Open:
+- Public site: `http://localhost:3210/`
+- Admin panel: `http://localhost:3210/admin`
+- Member portal: `http://localhost:3210/member`
+- Health check: `http://localhost:3210/health`
+
+If `ADMIN_PASSWORD` isn't set, a random password is printed **once** in the server log on first start. First start on an empty database also seeds sample members, projects, and events (set `SEED_SAMPLE=off` for an empty site).
 
 ## Where the data lives
 
-Everything is outside the project folder, so a redeploy never touches it:
+Everything is stored **outside** the project folder so redeploys never wipe it:
 
-| What | Where (default `~/.geek-room-data`, change with `DATA_DIR`) |
+| What | Location (default `~/.geek-room-data`, override with `DATA_DIR`) |
 |---|---|
-| Database | `geek-room.sqlite` (WAL mode; the `-wal` / `-shm` files appear while running) |
-| Uploaded images | `uploads/` (profile pictures, project images, Instagram covers; 3 MB each, JPEG/PNG/WebP) |
-| Daily backup | `backups/geek-room-YYYY-MM-DD.sqlite`, 03:00 phone time, last 7 kept (`BACKUP_TIME`, `BACKUP_KEEP`, `BACKUP_DIR`; `BACKUP_DIR=off` disables) |
-| Session secret | `session-secret` (generated once unless `SESSION_SECRET` is set) |
+| SQLite database | `geek-room.sqlite` (WAL mode) |
+| Uploaded images | `uploads/` (avatars, project covers, Instagram covers; 3 MB max, JPEG/PNG/WebP) |
+| Daily backups | `backups/geek-room-YYYY-MM-DD.sqlite` (03:00 local time, last 7 kept; `BACKUP_DIR=off` disables) |
+| Session secret | `session-secret` (auto-generated unless `SESSION_SECRET` is set) |
 
-The schema is created and upgraded automatically at start (versioned migrations). `npm run backup` makes a backup now.
-To include the images in your full phone backup, add `~/.geek-room-data` to `DATA_DIR`s in `backup-all.sh` (it already
-snapshots every `.sqlite` it finds and skips folders named `backups`). The built-in backup only covers the database file, not `uploads/`.
+Run `npm run backup` anytime to trigger an immediate database snapshot.
 
-## What changed from the Supabase version
+## API overview (live editor & layout)
 
-- Database: Supabase Postgres → SQLite (`lib/db.js`). Same tables and columns; booleans/JSON are stored as integers/text.
-- Images: Supabase Storage → `DATA_DIR/uploads`, served by the app at `/media/...` (checked by file signature, not by extension).
-- Public accounts (people who register for events): Supabase Auth → local accounts in the `users` table (scrypt hashes, 14-day cookie).
-  - **No email is sent**, so there is no email confirmation and no "forgot password" link. An admin resets a forgotten password in
-    **Admin → Accounts** and hands over the temporary password; people can change their own password from their account menu.
-  - **Google sign-in is removed** (it needed Supabase). It can be added later with your own Google OAuth client.
-- Demo mode (`--demo`, in-memory) is gone; use a temporary `DATA_DIR` instead.
-- The web layer is a small built-in module (`lib/web.js`) instead of Express, so there is nothing to install.
-- Added: `GET /health`, daily backup, clean shutdown on SIGTERM, `/privacy` and `/terms` pages, favicon.
-- Old Supabase data is **not** imported automatically. If you have real data there, export the tables to CSV/JSON and ask for an import script.
+All non-`GET` `/api/*` requests require the CSRF header `X-Requested-With: geekroom`.
 
-## Assistant, knowledge and approvals (everything is in Admin)
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/admin/layout` | Get published layout, templates, and projects |
+| `PUT` | `/api/admin/layout` | Save published layout directly |
+| `GET` | `/api/admin/layout/draft` | Get `{ hasDraft, draft, published }` |
+| `PUT` | `/api/admin/layout/draft` | Save unpublished draft (does **not** go live) |
+| `POST` | `/api/admin/layout/publish` | Promote draft → published live layout |
+| `DELETE` | `/api/admin/layout/draft` | Discard unpublished draft |
+| `POST` | `/api/admin/layout/reset` | Reset layout to defaults |
 
-- **Assistant**: a chat button on the site and member panel. It answers only from approved documents, with numbered sources, and says so when it
-  cannot find something. With no AI key it still works by quoting the best matching passages. Pick a provider and add keys in **Admin → Assistant**
-  (keys are encrypted on the server and never sent to browsers).
-- **Knowledge**: upload PDF, Word, text, Markdown, CSV, JSON or HTML, paste text, or add a web page. Mark each as Public or Members only
-  (guests never get members-only material). Events, projects, members, news and the About text are indexed automatically from the site.
-  Scanned PDFs without a text layer cannot be read.
-- **Chats / Security / Access**: review saved questions and unanswered ones, see the audit log, switch project review and Google sign-in rules.
-- **Google sign-in** (optional, see `.env.example`): an unknown Google account becomes a *request*; an admin approves it under Members.
-- **Live preview on project cards**: tick it on a project with an https Live link. The server checks that the site allows being framed (re-checked every 6 hours); if not, the card shows the normal cover and the admin is told the exact header the other site must send.
-- **Project review**: member projects wait for approval when review is on (Admin → Access).
-- Upgrading from an earlier version: just start the new code; the database migrates itself (a backup is made daily; copy `DATA_DIR` first to be safe).
+## Security & limits
 
-## Limits to know
+- Passwords hashed with `scrypt`; password resets/changes invalidate existing sessions.
+- Signed `HttpOnly`, `SameSite=Lax` cookies (`8h` admin, `7d` member, `14d` public accounts; `Secure` when `NODE_ENV=production`).
+- `X-Frame-Options: DENY` on `/admin` and `/member`; `admin-live.js` and `data-edit` attributes are only injected when `isAdmin(req)` is true.
+- All user/admin text is escaped during SSR; uploads are checked by file signature; links are restricted to `http(s)`.
+- Rate-limited logins, sign-ups, and API calls (5 failed logins → 15-minute lock).
+- Single-instance process (in-process lock for final event registration seat).
 
-- One running instance only (the registration lock for the last spot is in-process).
-- Admin sessions last 8 hours, member sessions 7 days, public accounts 14 days.
-- Login, sign-up and API requests are rate-limited per IP and per account (5 failed logins, then a 15-minute lock).
+## Tests
 
-## Local testing (PowerShell or any shell)
-
+```bash
+node --test tests/embed.test.js tests/assistant.test.js
 ```
-npm test                        # end-to-end checks on a temporary data folder
-$env:DATA_DIR = "$env:TEMP\geekroom-dev"; $env:ADMIN_PASSWORD = "dev-passphrase-1"; npm start
-```
-Then open http://localhost:3000 and http://localhost:3000/admin. (`.env` files are also read locally; real environment variables win.)
 
-## Roles
-
-When you create a member in the admin panel you pick a **Role**: President, Vice President, General Secretary, Editor, or a
-department (Technical, Designing, Social Media) as Member or Head. The home page shows the office bearers first, then department
-heads; `/members` lists everyone grouped by role.
-
-## Security notes
-- Passwords are hashed with scrypt. Resetting or changing a password logs that person out everywhere else.
-- Sessions are signed HttpOnly cookies; state-changing requests need a custom header (CSRF guard); uploads are checked by signature;
-  all links must be http(s); user text is always rendered as text, never HTML.
-- Admin pages and APIs need the admin login. Assume the tunnel address is public.
+*(Note: `tests/api.test.js` includes a POSIX `SIGTERM` check that may hang on Windows; use the two suites above on Windows.)*
