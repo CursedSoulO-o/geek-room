@@ -1,7 +1,7 @@
 /* Geek Room assistant overlay. No dependencies. Talks to /api/chat (NDJSON stream). */
 (function () {
   'use strict';
-  if (window.__gxc) return; window.__gxc = 1;
+  if (window.__gxc || window.top !== window.self) return; window.__gxc = 1;
   var $ = function (t, c, h) { var e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var ICON = {
@@ -163,13 +163,12 @@
     fab = $('button', 'gxc-fab', '<span class="gl">&gt;_</span><span class="lb">Ask Geek Room</span><span class="dot"></span>'); fab.type = 'button';
     fab.setAttribute('aria-haspopup', 'dialog'); fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-label', 'Open the Geek Room assistant');
     panel = $('div', 'gxc-panel'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', cfg.name);
-    var hd = $('div', 'gxc-hd', '<div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="ti">' + esc(cfg.name) + '<small>' + (cfg.mode === 'ai' ? 'Answers from approved info' : 'Search mode · approved info') + '</small></div>');
-    var cl = $('button', 'gxc-ib', ICON.clear); cl.type = 'button'; cl.title = 'Clear chat'; cl.setAttribute('aria-label', 'Clear chat'); cl.onclick = clear;
-    var x = $('button', 'gxc-ib', ICON.x); x.type = 'button'; x.title = 'Close (Esc)'; x.setAttribute('aria-label', 'Close assistant'); x.onclick = close;
-    hd.appendChild(cl); hd.appendChild(x);
+    var hd = $('div', 'gxc-hd', '<div class="ti">' + esc(cfg.name) + '</div>');
+        var x = $('button', 'gxc-ib', ICON.x); x.type = 'button'; x.title = 'Close (Esc)'; x.setAttribute('aria-label', 'Close assistant'); x.onclick = close;
+    var nc = $('button', 'gxc-ib', ICON.clear); nc.type = 'button'; nc.title = 'New chat'; nc.setAttribute('aria-label', 'New chat'); nc.onclick = clear; hd.appendChild(nc); hd.appendChild(x);
     log = $('div', 'gxc-log'); log.setAttribute('role', 'log'); log.setAttribute('aria-live', 'polite');
     var ft = $('div', 'gxc-ft'), row = $('div', 'gxc-row');
-    ta = $('textarea'); ta.rows = 1; ta.maxLength = 700; ta.placeholder = 'Ask about events, projects, joining…'; ta.setAttribute('aria-label', 'Your question');
+    ta = $('textarea'); ta.rows = 1; ta.maxLength = 700; ta.placeholder = 'Ask anything about Geek Room…'; ta.setAttribute('aria-label', 'Your question');
     sendBtn = $('button', 'gxc-send', ICON.send); sendBtn.type = 'button'; sendBtn.setAttribute('aria-label', 'Send');
     row.appendChild(ta); row.appendChild(sendBtn);
     var note = $('p', 'gxc-note');
@@ -177,8 +176,10 @@
     var t = 'AI can be wrong. Check important details with a member' + (cfg.contact ? ' (' + esc(cfg.contact) + ')' : '') + '. ' + (cfg.log_chats ? 'Questions are saved for ' + cfg.retention_days + ' days to improve answers; don’t share personal data. ' : 'Chats are not saved. ') + '<a href="/privacy">Privacy</a>';
     note.insertAdjacentHTML('beforeend', t);
     ft.appendChild(row); ft.appendChild(note);
-    panel.appendChild(hd); panel.appendChild(log); panel.appendChild(ft);
-    root.appendChild(fab); root.appendChild(panel); document.body.appendChild(root);
+    var main = $('div', 'gxc-main'); main.appendChild(hd); main.appendChild(log); main.appendChild(ft);
+    var bd = $('div', 'gxc-bd'); bd.onclick = close;
+    panel.appendChild(main);
+    root.appendChild(bd); root.appendChild(fab); root.appendChild(panel); document.body.appendChild(root);
 
     fab.onclick = open;
     sendBtn.onclick = function () { var v = ta.value; ta.value = ''; fit(); ask(v); };

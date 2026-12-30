@@ -256,8 +256,6 @@ test('first start without ADMIN_PASSWORD or SESSION_SECRET, empty site', async (
   assert.doesNotMatch(srv.log, /ADMIN_PASSWORD is not set/, 'generated password is not shown again');
   assert.equal((await client(srv.base).post('/api/auth/admin', { username: 'admin', password: pw })).status, 200, 'same password after restart');
 });
-<<<<<<< HEAD
-=======
 
 test('port handling: busy default port moves on; busy explicit PORT fails clearly', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'geekroom-test3-'));
@@ -278,4 +276,3 @@ test('port handling: busy default port moves on; busy explicit PORT fails clearl
     assert.equal(b.code, 1); assert.match(b.log, /Port 3210 is already in use by another app/);
   } finally { blocker.close(); fs.rmSync(d, { recursive: true, force: true }); }
 });
->>>>>>> 5616128 (ai_chat_bot)

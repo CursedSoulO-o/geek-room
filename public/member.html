@@ -9,10 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/panel.css">
-<<<<<<< HEAD
-=======
 <link rel="stylesheet" href="/assets/chat.css">
->>>>>>> 5616128 (ai_chat_bot)
 </head>
 <body>
 <div class="strip"></div>
@@ -22,12 +19,8 @@
 const { h, api, toast, form, confirmBox, avatar } = GRP;
 const app = document.getElementById('app');
 const brand = (t) => h('div', { class: 'brand' }, 'GEEK', h('i', {}, '.'), 'ROOM', h('small', {}, t));
-<<<<<<< HEAD
-let me = null, projects = [], evs = [], evMine = {};
-=======
 let me = null, projects = [], evs = [], evMine = {}, dash = null;
 const MSG = { pending: 'Your request was received. An admin will approve it, then you can sign in with Google.', not_invited: 'This Google account has not been invited. Ask a Geek Room admin to add your email.', suspended: 'This account is suspended. Please contact a Geek Room admin.', denied: 'Google sign-in was cancelled.', slow_down: 'Too many attempts. Please wait a few minutes.', mismatch: 'This member is already linked to a different Google account.', google_off: 'Google sign-in is not switched on.', full: 'Too many requests are waiting right now. Please try again later.', state: 'That sign-in link expired. Please try again.', not_verified: 'Your Google email is not verified.' };
->>>>>>> 5616128 (ai_chat_bot)
 
 async function boot() {
   try {
@@ -40,12 +33,6 @@ async function boot() {
 function login() {
   const err = h('p', { class: 'ferr', role: 'alert' });
   const u = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' }), p = h('input', { type: 'password', autocomplete: 'current-password' });
-<<<<<<< HEAD
-  const f = h('form', { class: 'card', onsubmit: async (e) => {
-    e.preventDefault(); err.textContent = '';
-    try { await api('/api/auth/member', { method: 'POST', body: { username: u.value, password: p.value } }); boot(); } catch (ex) { err.textContent = ex.message; }
-  } }, h('label', { class: 'f' }, h('span', {}, 'User ID'), u), h('label', { class: 'f' }, h('span', {}, 'Password'), p), err, h('button', { class: 'btn pri', type: 'submit' }, 'Log in →'));
-=======
   const q = new URLSearchParams(location.search), note = q.get('pending') ? h('p', { class: 'ok', role: 'status' }, MSG.pending) : q.get('err') ? h('p', { class: 'ferr', role: 'alert' }, MSG[q.get('err')] || 'Google sign-in did not work. Please try again.') : null;
   if (q.has('pending') || q.has('err')) history.replaceState(null, '', '/member');
   const f = h('form', { class: 'card', onsubmit: async (e) => {
@@ -55,7 +42,6 @@ function login() {
   const gbtn = h('a', { class: 'btn', id: 'google-login', href: '/api/auth/google/start', style: 'display:none;margin-top:.8rem;justify-content:center;width:100%' }, 'Continue with Google');
   f.append(gbtn);
   api('/api/auth/config').then((c) => { if (c.google) gbtn.style.display = 'flex'; }).catch(() => {});
->>>>>>> 5616128 (ai_chat_bot)
   app.replaceChildren(h('div', { class: 'login' }, brand('MEMBER'), h('h1', { style: 'margin:1rem 0' }, 'Member login'), f,
     h('p', { class: 'muted', style: 'margin-top:1rem' }, 'Your User ID and first password come from the Geek Room admin.'),
     h('p', { class: 'muted' }, h('a', { href: '/' }, '← Back to website'))));
@@ -79,22 +65,13 @@ function forcePassword() {
 
 async function panel() {
   try { const r = await api('/api/events'); evs = r.events; evMine = r.mine || {}; } catch (e) { evs = []; evMine = {}; }
-<<<<<<< HEAD
-=======
   try { dash = await api('/api/me/dashboard'); } catch (e) { dash = null; }
->>>>>>> 5616128 (ai_chat_bot)
   try { projects = await api('/api/me/projects'); } catch (e) { if (e.status === 401) return login(); if (e.code === 'password_change_required') return forcePassword(); toast(e.message, true); }
   const wrap = h('div');
   wrap.append(
     h('div', { class: 'bar' }, brand('MEMBER'), h('div', { class: 'row' },
       h('a', { class: 'btn sm', id: 'view-profile', href: '/m/' + me.username, target: '_blank', rel: 'noopener' }, 'View my public profile ↗'),
       h('button', { class: 'btn sm', onclick: async () => { await api('/api/auth/logout', { method: 'POST', body: { role: 'member' } }); me = null; login(); } }, 'Log out'))),
-<<<<<<< HEAD
-    profileCard(), eventsCard(), projectsCard(), passwordCard());
-  app.replaceChildren(wrap);
-}
-
-=======
     dashCard(), profileCard(), eventsCard(), projectsCard(), dash && dash.via_google ? null : passwordCard());
   app.replaceChildren(wrap);
 }
@@ -107,11 +84,10 @@ function dashCard() {
   c.append(h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem;margin-bottom:1rem' }, stat(dash.completion.percent + '%', 'Profile complete'), stat(dash.projects.published, 'Projects live'), stat(dash.projects.pending, 'Waiting for review'), stat(dash.projects.rejected, 'Sent back')));
   if (dash.completion.missing.length) c.append(h('p', { class: 'muted' }, 'Next: ' + dash.completion.missing.map((k) => MISSING[k]).join(', ') + '.'));
   if (dash.projects.pending) c.append(h('p', { class: 'muted' }, 'Projects waiting for review will appear on the website once an admin approves them.'));
-  if (dash.news.length) c.append(h('h3', { style: 'font:800 .8rem var(--d);letter-spacing:.08em;text-transform:uppercase;margin:1rem 0 .4rem' }, 'Latest news'), dash.news.map((n) => h('p', { style: 'margin:.3rem 0' }, h('b', {}, n.title), n.body ? ' · ' + n.body.slice(0, 140) : '', n.link ? [' ', h('a', { href: n.link, target: '_blank', rel: 'noopener noreferrer' }, n.label || 'Open')] : null)));
-  if (dash.events.length) c.append(h('h3', { style: 'font:800 .8rem var(--d);letter-spacing:.08em;text-transform:uppercase;margin:1rem 0 .4rem' }, 'Coming up'), dash.events.map((e) => h('p', { style: 'margin:.3rem 0' }, h('b', {}, e.title), ' · ' + [e.date, e.venue].filter(Boolean).join(' · '), e.registered ? h('span', { class: 'pill on', style: 'margin-left:.5rem' }, 'Registered') : null)));
+  if (dash.news.length) c.append(h('h3', { style: 'font:800 .8rem var(--d);letter-spacing:.08em;text-transform:uppercase;margin:1rem 0 .4rem' }, 'Latest news'), ...dash.news.map((n) => h('p', { style: 'margin:.3rem 0' }, h('b', {}, n.title), n.body ? ' · ' + n.body.slice(0, 140) : '', n.link ? [' ', h('a', { href: n.link, target: '_blank', rel: 'noopener noreferrer' }, n.label || 'Open')] : null)));
+  if (dash.events.length) c.append(h('h3', { style: 'font:800 .8rem var(--d);letter-spacing:.08em;text-transform:uppercase;margin:1rem 0 .4rem' }, 'Coming up'), ...dash.events.map((e) => h('p', { style: 'margin:.3rem 0' }, h('b', {}, e.title), ' · ' + [e.date, e.venue].filter(Boolean).join(' · '), e.registered ? h('span', { class: 'pill on', style: 'margin-left:.5rem' }, 'Registered') : null)));
   return c;
 }
->>>>>>> 5616128 (ai_chat_bot)
 function profileCard() {
   const links = [me.github && ['GitHub', me.github], me.linkedin && ['LinkedIn', me.linkedin], ...(me.links || []).map((l) => [l.label, l.url])].filter(Boolean);
   return h('section', { class: 'card', style: 'margin-bottom:1.5rem', id: 'profile' },
@@ -171,29 +147,24 @@ function projectsCard() {
   if (!projects.length) c.append(h('div', { class: 'empty' }, 'Show the room what you’ve built. Add your first project.'));
   else c.append(h('div', { style: 'overflow-x:auto' }, h('table', {}, h('tbody', {}, projects.map((p) => h('tr', { 'data-title': p.title },
     h('td', {}, p.image_url ? h('img', { class: 'thumb', src: p.image_url, alt: '' }) : h('div', { class: 'thumb' })),
-<<<<<<< HEAD
-    h('td', {}, h('b', {}, p.title), h('br'), h('small', { class: 'muted' }, (p.tags || []).join(' · '))),
-=======
     h('td', {}, h('b', {}, p.title), h('br'), h('small', { class: 'muted' }, (p.tags || []).join(' · ')), p.status === 'pending' ? h('div', {}, h('span', { class: 'pill off', style: 'color:var(--or)' }, 'Waiting for review')) : null, p.status === 'rejected' ? h('div', { class: 'ferr', style: 'margin-top:.3rem' }, 'Sent back: ' + (p.review_note || 'please update it'), ' (edit and save to resubmit)') : null),
->>>>>>> 5616128 (ai_chat_bot)
     h('td', {}, h('div', { class: 'actions' }, h('button', { class: 'btn sm', 'data-act': 'edit', onclick: () => editProject(p) }, 'Edit'),
       h('button', { class: 'btn sm dng', 'data-act': 'delete', onclick: () => delProject(p) }, 'Delete')))))))));
   return c;
 }
 function editProject(p) {
-  form({ title: p ? 'Edit project' : 'Add project', values: p || {}, fields: [
+  form({ title: p ? 'Edit project' : 'Add project', values: p || {}, preview: (d) => GRP.projectPreview(d, me.display_name), fields: [
     { k: 'image_url', l: 'Cover image', t: 'image', kind: 'project' },
     { k: 'title', l: 'Title', req: true, max: 80 },
     { k: 'description', l: 'What is it?', t: 'textarea', max: 400 },
     { k: 'tags', l: 'Tags', t: 'tags', hint: 'Comma separated, up to 6' },
-    { k: 'url', l: 'Live link' }, { k: 'repo_url', l: 'Code link (GitHub)' }],
+    { k: 'url', l: 'Live link', hint: 'Use the https:// address of the running site' },
+    { k: 'live_preview', l: 'Show my live website as the card preview (instead of the cover image)', t: 'check' },
+    { k: 'repo_url', l: 'Code link (GitHub)' }],
     onSubmit: async (v) => {
-      await api(p ? '/api/me/projects/' + p.id : '/api/me/projects', { method: p ? 'PATCH' : 'POST', body: { image_url: v.image_url, title: v.title, description: v.description, tags: v.tags, url: v.url, repo_url: v.repo_url } });
-<<<<<<< HEAD
-      toast('Project saved'); panel();
-=======
-      toast(dash && dash.review_required ? 'Saved. It goes live once an admin approves it.' : 'Project saved'); panel();
->>>>>>> 5616128 (ai_chat_bot)
+      const r = await api(p ? '/api/me/projects/' + p.id : '/api/me/projects', { method: p ? 'PATCH' : 'POST', body: { image_url: v.image_url, title: v.title, description: v.description, tags: v.tags, url: v.url, live_preview: v.live_preview, repo_url: v.repo_url } });
+      const em = r && r.live_preview && !r.embed_ok;
+      toast(em ? 'Saved, but the live preview cannot show: ' + r.embed_note : dash && dash.review_required ? 'Saved. It goes live once an admin approves it.' : 'Project saved', em); panel();
     } });
 }
 async function delProject(p) {
@@ -213,9 +184,6 @@ function passwordCard() {
 }
 boot();
 </script>
-<<<<<<< HEAD
-=======
 <script src="/assets/chat.js" defer></script>
->>>>>>> 5616128 (ai_chat_bot)
 </body>
 </html>

@@ -14,12 +14,11 @@ const { createDb } = require('./lib/db');
 const A = require('./lib/auth');
 const V = require('./lib/validate');
 const { renderIndex, invalidate } = require('./lib/render');
+const L = require('./lib/layout');
 const { seed } = require('./lib/seed');
 const { createLimiter, human } = require('./lib/limiter');
 const { createAccounts, AuthError } = require('./lib/accounts');
 const EV = require('./lib/events');
-<<<<<<< HEAD
-=======
 const ROLES = require('./lib/roles');
 const { createAudit } = require('./lib/audit');
 const { createGoogle } = require('./lib/google');
@@ -28,7 +27,6 @@ const { createProvider, AIUnavailable } = require('./lib/ai/provider');
 const { createKb } = require('./lib/ai/kb');
 const { createSiteKb } = require('./lib/ai/site-kb');
 const { createEngine } = require('./lib/ai/engine');
->>>>>>> 5616128 (ai_chat_bot)
 
 const env = process.env;
 const PROD = env.NODE_ENV === 'production';
@@ -60,8 +58,21 @@ async function adminOk(username, password) {
 }
 V.setMediaBase(db.mediaBase);
 const accounts = createAccounts(db);
-<<<<<<< HEAD
-=======
+const { checkEmbed } = require('./lib/embed');
+// Decides whether a project's live preview can really be shown (see lib/embed.js); the result is kept on the project.
+let originCache = '';
+async function siteOrigin(req) { // remembered, so the hourly re-check knows this site's own address
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
+  if (req) { const o = `${req.protocol}://${req.get('host')}`; if (o !== originCache) { originCache = o; await db.upsert('meta', { key: 'site_origin', value: o }, 'key'); } return o; }
+  if (!originCache) { const r = await db.select('meta', { eq: { key: 'site_origin' }, single: true }); originCache = r ? r.value : ''; }
+  return originCache;
+}
+async function applyEmbed(row, req) {
+  if (!row || !row.live_preview) return row;
+  const r = await checkEmbed(row.url, await siteOrigin(req), { safeUrl: (u) => kb.safeUrl(u), off: process.env.EMBED_CHECK === 'off' });
+  const rows = await db.update('projects', { id: row.id }, { embed_ok: r.ok, embed_note: r.note, embed_checked: new Date().toISOString() });
+  return rows[0] || row;
+}
 const count = (sqlText, ...a) => db.sql.prepare(sqlText).get(...a).n;
 const audit = createAudit(db, SECRET);
 const google = createGoogle(env);
@@ -81,7 +92,6 @@ async function getAccess() {
   accessCache = { review_required: v.review_required !== false, google_signup: v.google_signup === 'off' ? 'off' : 'request' };
   return accessCache;
 }
->>>>>>> 5616128 (ai_chat_bot)
 
 const TEMPLATE_FILE = path.join(__dirname, 'public/index.html');
 const TEMPLATE = fs.readFileSync(TEMPLATE_FILE, 'utf8');
@@ -93,7 +103,7 @@ if (PROD || env.TRUST_PROXY) app.set('trust proxy', 1); // behind the Cloudflare
 app.get('/health', (req, res) => res.type('text/plain').set('Cache-Control', 'no-store').send('ok'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/assets/favicon.svg'));
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
   next();
 });
 
@@ -103,19 +113,12 @@ const fail = (res, code, error, extra = {}) => res.status(code).json({ error, ..
 // ---------- rate limiting ----------
 const rl = createLimiter();
 const tooMany = (res, r, what = 'attempts') => {
-<<<<<<< HEAD
-=======
   if (res.req) audit.log({ actor: 'system', action: 'rate_limit', entity: 'limit', summary: `Too many ${what} on ${res.req.method} ${res.req.originalUrl.split('?')[0]}`.slice(0, 200), ip: res.req.ip, throttleKey: 'rl:' + res.req.ip + ':' + res.req.originalUrl.split('?')[0] });
->>>>>>> 5616128 (ai_chat_bot)
   res.set('Retry-After', String(r.retryAfter));
   return fail(res, 429, `Too many ${what}. Try again in ${human(r.retryAfter)}.`, { retry_after: r.retryAfter });
 };
 // returns true (and has already replied 429) when this request is over its limit
-<<<<<<< HEAD
-const blocked = (res, key, opts) => { const r = rl.check(key, opts); if (r.blocked) { tooMany(res, r); return true; } return false; };
-=======
 const blocked = (res, key, opts, what) => { const r = rl.check(key, opts); if (r.blocked) { tooMany(res, r, what); return true; } return false; };
->>>>>>> 5616128 (ai_chat_bot)
 // Login protection, three layers:
 //   1. whole-IP bucket: stops one machine hammering many accounts
 //   2. IP + account bucket: 5 tries, then locked for 15 minutes (a successful login clears it)
@@ -129,11 +132,7 @@ const setCookie = (req, res, name, value, maxAge) => {
   const secure = PROD || req.secure;
   res.append('Set-Cookie', `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
 };
-<<<<<<< HEAD
-const publicMember = (m) => ({ id: m.id, username: m.username, display_name: m.display_name, role: m.role, bio: m.bio, avatar_url: m.avatar_url, github: m.github, linkedin: m.linkedin, links: m.links || [] });
-=======
 const publicMember = (m) => ({ id: m.id, username: m.username, display_name: m.display_name, role: m.role, bio: m.bio, avatar_url: m.avatar_url, github: m.github, linkedin: m.linkedin, links: m.links || [], status: m.status, department: m.department, member_type: m.member_type });
->>>>>>> 5616128 (ai_chat_bot)
 
 // ---------- static + pages ----------
 app.use('/assets', express.static(path.join(__dirname, 'public/assets'), { etag: true, setHeaders: (res) => res.set('Cache-Control', 'no-cache') })); // always revalidate, so edits show up without a hard refresh
@@ -143,10 +142,14 @@ app.get('/media/*', (req, res) => {
   if (!/^(avatars|projects)\/[A-Za-z0-9-]{1,40}\/[0-9a-f]{16}\.(jpg|png|webp)$/.test(rel)) return res.sendStatus(404);
   res.sendFile(rel, { root: db.uploadDir, maxAge: '365d', immutable: true, dotfiles: 'deny' }, (err) => { if (err && !res.headersSent) res.sendStatus(404); });
 });
-const page = (file) => (req, res) => res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).sendFile(path.join(__dirname, 'public', file));
+const page = (file) => (req, res) => res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'DENY' }).sendFile(path.join(__dirname, 'public', file));
 app.get('/admin', page('admin.html'));
 app.get('/member', page('member.html'));
-app.get('/', wrap(async (req, res) => res.type('html').set('Cache-Control', 'no-cache').send(await renderIndex(db, TEMPLATE))));
+app.get('/', wrap(async (req, res) => {
+  const admin = isAdmin(req);
+  const draft = admin && req.query.preview === 'draft';
+  res.type('html').set('Cache-Control', 'no-cache').send(await renderIndex(db, TEMPLATE, { admin, draft }));
+}));
 app.get('/privacy', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public/privacy.html')));
 app.get('/terms', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public/terms.html')));
 app.get('/members', wrap(async (req, res) => res.type('html').set('Cache-Control', 'no-cache').send(await renderIndex(db, TEMPLATE, { view: 'members' }))));
@@ -165,12 +168,8 @@ app.use('/api', (req, res, next) => {
 });
 const upload = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '3mb' });
 const json = express.json({ limit: '100kb' });
-<<<<<<< HEAD
-app.use('/api', (req, res, next) => (req.path === '/upload' ? upload : json)(req, res, next));
-=======
 const docUpload = express.raw({ type: ['application/octet-stream'], limit: '15mb' }); // admin: documents for the assistant
 app.use('/api', (req, res, next) => (req.path === '/upload' ? upload : req.path === '/admin/kb/upload' ? docUpload : json)(req, res, next));
->>>>>>> 5616128 (ai_chat_bot)
 
 const isAdmin = (req) => { const p = A.verify(A.parseCookies(req.headers.cookie).gr_admin, SECRET); return !!(p && p.r === 'a'); };
 const needAdmin = (req, res, next) => (isAdmin(req) ? next() : fail(res, 401, 'Please log in as admin'));
@@ -178,24 +177,14 @@ async function loadMember(req) {
   const p = A.verify(A.parseCookies(req.headers.cookie).gr_member, SECRET);
   if (!p || p.r !== 'm') return null;
   const [m, cred] = await Promise.all([db.select('members', { eq: { id: p.id }, single: true }), db.select('member_credentials', { eq: { member_id: p.id }, single: true })]);
-<<<<<<< HEAD
-  if (!m || !cred || A.pv(cred.password_hash) !== p.pv) return null;
-  return { m, cred };
-=======
   if (!m || !cred || A.pv(cred.password_hash) !== p.pv || m.status !== 'active') return null; // suspended or still-pending accounts have no session
   return { m, cred, g: !!p.g };
->>>>>>> 5616128 (ai_chat_bot)
 }
 const needMember = (allowMustChange = false) => wrap(async (req, res, next) => {
   const s = await loadMember(req);
   if (!s) return fail(res, 401, 'Please log in');
-<<<<<<< HEAD
-  if (s.cred.must_change && !allowMustChange) return fail(res, 403, 'Please set a new password first', { code: 'password_change_required' });
-  req.m = s.m; req.cred = s.cred;
-=======
   if (s.cred.must_change && !s.g && !allowMustChange) return fail(res, 403, 'Please set a new password first', { code: 'password_change_required' });
   req.m = s.m; req.cred = s.cred; req.viaGoogle = s.g;
->>>>>>> 5616128 (ai_chat_bot)
   next();
 });
 
@@ -204,14 +193,9 @@ app.post('/api/auth/admin', wrap(async (req, res) => {
   const { username = '', password = '' } = req.body || {};
   const who = String(username).slice(0, 40).toLowerCase();
   if (loginBlocked(req, res, 'admin', who)) return;
-<<<<<<< HEAD
-  if (!(await adminOk(String(username).slice(0, 100), String(password).slice(0, 200)))) return fail(res, 401, 'Wrong username or password');
-  loginOk(req, 'admin', who);
-=======
   if (!(await adminOk(String(username).slice(0, 100), String(password).slice(0, 200)))) { audit.log({ actor: 'visitor', action: 'admin_login_failed', entity: 'auth', summary: 'Wrong admin username or password', ip: req.ip, throttleKey: 'alf:' + req.ip, throttleMs: 60000 }); return fail(res, 401, 'Wrong username or password'); }
   loginOk(req, 'admin', who);
   audit.log({ actor: 'admin', action: 'admin_login', entity: 'auth', summary: 'Admin signed in', ip: req.ip });
->>>>>>> 5616128 (ai_chat_bot)
   setCookie(req, res, 'gr_admin', A.sign({ r: 'a' }, SECRET, 8 * 3600), 8 * 3600);
   res.json({ ok: true });
 }));
@@ -222,16 +206,11 @@ app.post('/api/auth/member', wrap(async (req, res) => {
   const m = uname ? await db.select('members', { eq: { username: uname }, single: true }) : null;
   const cred = m ? await db.select('member_credentials', { eq: { member_id: m.id }, single: true }) : null;
   if (!cred) { A.verifyPassword(password, 'scrypt$00$00'); return fail(res, 401, 'Wrong User ID or password'); } // keeps timing similar
-<<<<<<< HEAD
-  if (!A.verifyPassword(password, cred.password_hash)) return fail(res, 401, 'Wrong User ID or password');
-  loginOk(req, 'member', uname.slice(0, 40));
-=======
   if (!A.verifyPassword(password, cred.password_hash)) { audit.log({ actor: 'visitor', action: 'member_login_failed', entity: 'auth', summary: 'Wrong member password', ip: req.ip, throttleKey: 'mlf:' + req.ip, throttleMs: 60000 }); return fail(res, 401, 'Wrong User ID or password'); }
   if (m.status === 'pending') return fail(res, 403, 'Your account is waiting for admin approval.', { code: 'pending' });
   if (m.status === 'suspended') return fail(res, 403, 'This account is suspended. Please contact a Geek Room admin.', { code: 'suspended' });
   loginOk(req, 'member', uname.slice(0, 40));
   audit.log({ actor: 'member:' + m.username, action: 'member_login', entity: 'auth', id: m.id, summary: 'Member signed in with password', ip: req.ip, throttleKey: 'ml:' + m.id, throttleMs: 300000 });
->>>>>>> 5616128 (ai_chat_bot)
   setCookie(req, res, 'gr_member', A.sign({ r: 'm', id: m.id, pv: A.pv(cred.password_hash) }, SECRET, 7 * 86400), 7 * 86400);
   res.json({ ok: true, must_change: cred.must_change });
 }));
@@ -245,11 +224,7 @@ app.post('/api/auth/logout', (req, res) => {
 app.get('/api/auth/me', wrap(async (req, res) => {
   const s = await loadMember(req);
   const u = await loadUser(req);
-<<<<<<< HEAD
-  res.json({ admin: isAdmin(req), member: s ? { ...publicMember(s.m), must_change: s.cred.must_change } : null, user: u && pubUser(u) });
-=======
   res.json({ admin: isAdmin(req), member: s ? { ...publicMember(s.m), must_change: s.cred.must_change && !s.g } : null, user: u && pubUser(u) });
->>>>>>> 5616128 (ai_chat_bot)
 }));
 
 // ---------- API: public accounts (people who register for events) ----------
@@ -323,12 +298,8 @@ app.post('/api/upload', wrap(async (req, res) => {
 // ---------- API: admin ----------
 const A_ = express.Router();
 A_.use(needAdmin);
-<<<<<<< HEAD
-const touch = () => invalidate();
-=======
 A_.use(audit.middleware('admin'));
 const touch = () => { invalidate(); siteKb.schedule(); };
->>>>>>> 5616128 (ai_chat_bot)
 // one registration change at a time per event, so two people can never grab the last spot together
 const locks = new Map();
 const withLock = (key, fn) => {
@@ -357,14 +328,9 @@ A_.post('/members', wrap(async (req, res) => {
   const b = req.body || {};
   const uname = V.username(b.username);
   if (await db.select('members', { eq: { username: uname }, single: true })) return fail(res, 409, 'That User ID is already taken');
-<<<<<<< HEAD
-  const patch = V.member({ display_name: b.display_name, member_type: b.member_type, department: b.department }, { admin: true });
-  if (!patch.display_name) throw new V.VErr('Name is required');
-=======
   const patch = V.member({ display_name: b.display_name, member_type: b.member_type, department: b.department, ...('status' in b ? { status: b.status } : {}), ...('google_email' in b ? { google_email: b.google_email } : {}) }, { admin: true });
   if (!patch.display_name) throw new V.VErr('Name is required');
   if (patch.google_email && (await db.select('members', { eq: { google_email: patch.google_email }, single: true }))) return fail(res, 409, 'Another member already uses that Google email');
->>>>>>> 5616128 (ai_chat_bot)
   const m = await db.insert('members', { username: uname, ...patch, sort_order: ((await db.select('members')).length + 1) * 10 });
   const password = A.genPassword();
   try { await db.insert('member_credentials', { member_id: m.id, password_hash: A.hashPassword(password), must_change: true }); }
@@ -375,10 +341,7 @@ A_.post('/members', wrap(async (req, res) => {
 A_.patch('/members/:id', wrap(async (req, res) => {
   const patch = V.member(req.body || {}, { admin: true });
   if (!Object.keys(patch).length) return fail(res, 400, 'Nothing to update');
-<<<<<<< HEAD
-=======
   if (patch.google_email) { const other = await db.select('members', { eq: { google_email: patch.google_email } }); if (other.some((o) => o.id !== req.params.id)) return fail(res, 409, 'Another member already uses that Google email'); }
->>>>>>> 5616128 (ai_chat_bot)
   const rows = await db.update('members', { id: req.params.id }, patch);
   if (!rows.length) return fail(res, 404, 'Member not found');
   touch();
@@ -402,12 +365,13 @@ A_.delete('/members/:id', wrap(async (req, res) => {
 A_.get('/projects', wrap(async (req, res) => res.json(await db.select('projects', { order: [['sort_order'], ['created_at']] }))));
 A_.post('/projects', wrap(async (req, res) => {
   const p = V.project(req.body || {}, { admin: true, create: true });
-  res.status(201).json(await db.insert('projects', { member_id: null, featured: !p.member_id, ...p })); touch();
+  const row = await db.insert('projects', { member_id: null, featured: !p.member_id, ...p });
+  res.status(201).json(await applyEmbed(row, req)); touch();
 }));
 A_.patch('/projects/:id', wrap(async (req, res) => {
   const rows = await db.update('projects', { id: req.params.id }, V.project(req.body || {}, { admin: true }));
   if (!rows.length) return fail(res, 404, 'Project not found');
-  touch(); res.json(rows[0]);
+  touch(); res.json(await applyEmbed(rows[0], req));
 }));
 A_.delete('/projects/:id', wrap(async (req, res) => { await db.remove('projects', { id: req.params.id }); touch(); res.json({ ok: true }); }));
 
@@ -522,8 +486,116 @@ A_.put('/settings', wrap(async (req, res) => {
   if (b.social) await db.upsert('site_settings', { key: 'social', value: { handle: V.handle(b.social.handle) } }, 'key');
   touch(); res.json({ ok: true });
 }));
-<<<<<<< HEAD
-=======
+
+// ----- home page layout & template builder -----
+A_.get('/layout', wrap(async (req, res) => {
+  const [row, projects] = await Promise.all([
+    db.select('site_settings', { eq: { key: 'home_layout' }, single: true }),
+    db.select('projects', { eq: { status: 'published' }, order: [['sort_order'], ['created_at']] }),
+  ]);
+  res.json({
+    layout: row && row.value ? L.sanitizeLayout(row.value) : L.DEFAULT_LAYOUT(),
+    templates: L.TEMPLATES,
+    projects: projects.map((p) => ({ id: p.id, title: p.title, description: p.description, image_url: p.image_url, featured: !!p.featured, sort_order: +p.sort_order || 0, tags: p.tags || [] })),
+  });
+}));
+const MAX_LAYOUT_HISTORY = 8;
+async function pushLayoutHistory(prevLayout, label) {
+  if (!prevLayout) return;
+  const row = await db.select('site_settings', { eq: { key: 'home_layout_history' }, single: true });
+  const list = Array.isArray(row && row.value) ? row.value : [];
+  const entry = {
+    id: crypto.randomBytes(6).toString('hex'),
+    at: new Date().toISOString(),
+    label: String(label || 'Snapshot').slice(0, 48),
+    layout: L.sanitizeLayout(prevLayout),
+  };
+  await db.upsert('site_settings', { key: 'home_layout_history', value: [entry, ...list].slice(0, MAX_LAYOUT_HISTORY) }, 'key');
+}
+async function getCurrentPublishedLayout() {
+  const pubRow = await db.select('site_settings', { eq: { key: 'home_layout' }, single: true });
+  return pubRow && pubRow.value ? L.sanitizeLayout(pubRow.value) : null;
+}
+
+A_.put('/layout', wrap(async (req, res) => {
+  const prev = await getCurrentPublishedLayout();
+  const layout = L.sanitizeLayout(req.body || {});
+  if (prev) await pushLayoutHistory(prev, 'Before layout save');
+  await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
+  touch(); res.json({ ok: true, layout });
+}));
+// ----- draft, publish & rollback workflow for on-page live editor -----
+A_.get('/layout/draft', wrap(async (req, res) => {
+  const [pubRow, draftRow] = await Promise.all([
+    db.select('site_settings', { eq: { key: 'home_layout' }, single: true }),
+    db.select('site_settings', { eq: { key: 'home_layout_draft' }, single: true }),
+  ]);
+  const published = pubRow && pubRow.value ? L.sanitizeLayout(pubRow.value) : L.DEFAULT_LAYOUT();
+  const hasDraft = !!(draftRow && draftRow.value);
+  const draft = hasDraft ? L.sanitizeLayout(draftRow.value) : published;
+  res.json({ hasDraft, draft, published });
+}));
+A_.put('/layout/draft', wrap(async (req, res) => {
+  const draft = L.sanitizeLayout(req.body || {});
+  await db.upsert('site_settings', { key: 'home_layout_draft', value: draft }, 'key');
+  // Intentionally does NOT update home_layout or call touch(): stays unpublished until Publish!
+  res.json({ ok: true, hasDraft: true, draft });
+}));
+A_.post('/layout/publish', wrap(async (req, res) => {
+  const draftRow = await db.select('site_settings', { eq: { key: 'home_layout_draft' }, single: true });
+  if (!draftRow || !draftRow.value) return fail(res, 400, 'No unpublished draft to publish');
+  const prev = await getCurrentPublishedLayout();
+  if (prev) await pushLayoutHistory(prev, 'Before publish');
+  const layout = L.sanitizeLayout(draftRow.value);
+  await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
+  await db.remove('site_settings', { key: 'home_layout_draft' });
+  touch(); res.json({ ok: true, hasDraft: false, layout });
+}));
+A_.delete('/layout/draft', wrap(async (req, res) => {
+  await db.remove('site_settings', { key: 'home_layout_draft' });
+  res.json({ ok: true, hasDraft: false });
+}));
+A_.get('/layout/history', wrap(async (req, res) => {
+  const row = await db.select('site_settings', { eq: { key: 'home_layout_history' }, single: true });
+  const list = Array.isArray(row && row.value) ? row.value : [];
+  res.json({
+    history: list.map((it) => ({
+      id: it.id,
+      at: it.at,
+      label: it.label,
+      summary: `${(it.layout && it.layout.hero && it.layout.hero.line1) || 'GEEK'} ${(it.layout && it.layout.hero && it.layout.hero.line2) || 'ROOM.'} · ${(it.layout && Array.isArray(it.layout.sections) ? it.layout.sections.length : 0)} sections`,
+    })),
+  });
+}));
+A_.post('/layout/rollback', wrap(async (req, res) => {
+  const id = String((req.body || {}).id || '');
+  if (!id) return fail(res, 400, 'Revision id is required');
+  const row = await db.select('site_settings', { eq: { key: 'home_layout_history' }, single: true });
+  const list = Array.isArray(row && row.value) ? row.value : [];
+  const target = list.find((it) => it.id === id);
+  if (!target || !target.layout) return fail(res, 404, 'Revision not found');
+  const prev = await getCurrentPublishedLayout();
+  if (prev) await pushLayoutHistory(prev, 'Before rollback');
+  const layout = L.sanitizeLayout(target.layout);
+  await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
+  touch(); res.json({ ok: true, layout });
+}));
+A_.post('/layout/reset', wrap(async (req, res) => {
+  const prev = await getCurrentPublishedLayout();
+  if (prev) await pushLayoutHistory(prev, 'Before reset');
+  const layout = L.DEFAULT_LAYOUT();
+  await db.upsert('site_settings', { key: 'home_layout', value: layout }, 'key');
+  touch(); res.json({ ok: true, layout });
+}));
+A_.put('/layout/projects', wrap(async (req, res) => {
+  const items = Array.isArray((req.body || {}).items) ? req.body.items : [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (!it || typeof it.id !== 'string' || !/^[0-9a-f-]{8,40}$/i.test(it.id)) continue;
+    await db.update('projects', { id: it.id }, { featured: !!it.featured, sort_order: (i + 1) * 10 });
+  }
+  touch(); res.json({ ok: true });
+}));
 
 // ----- access rules: project review, unknown Google accounts -----
 A_.get('/access', wrap(async (req, res) => res.json({ ...(await getAccess()), google_enabled: google.enabled })));
@@ -670,7 +742,6 @@ A_.get('/unanswered', wrap(async (req, res) => res.json(db.sql.prepare('select *
 A_.patch('/unanswered/:id', wrap(async (req, res) => { const rows = await db.update('unanswered', { id: req.params.id }, { resolved: V.bool((req.body || {}).resolved) }); if (!rows.length) return fail(res, 404, 'Not found'); res.json(rows[0]); }));
 A_.delete('/unanswered/:id', wrap(async (req, res) => { await db.remove('unanswered', { id: req.params.id }); res.json({ ok: true }); }));
 
->>>>>>> 5616128 (ai_chat_bot)
 app.use('/api/admin', A_);
 
 // ---------- API: member (their own profile and projects) ----------
@@ -687,8 +758,6 @@ M_.post('/password', needMember(true), wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 M_.get('/', needMember(), (req, res) => res.json(publicMember(req.m)));
-<<<<<<< HEAD
-=======
 M_.get('/dashboard', needMember(), wrap(async (req, res) => {
   const m = req.m;
   const [projects, news, events, regs, ai, access] = await Promise.all([db.select('projects', { eq: { member_id: m.id } }), db.select('announcements', { eq: { published: true }, order: [['created_at', false]] }), db.select('events', { order: [['event_date'], ['sort_order']] }), db.select('registrations'), getAi(), getAccess()]);
@@ -705,7 +774,6 @@ M_.get('/dashboard', needMember(), wrap(async (req, res) => {
     assistant: ai.enabled && ai.members_enabled,
   });
 }));
->>>>>>> 5616128 (ai_chat_bot)
 M_.patch('/', needMember(), wrap(async (req, res) => {
   const patch = V.member(req.body || {}, { admin: false });
   if (!Object.keys(patch).length) return fail(res, 400, 'Nothing to update');
@@ -716,13 +784,9 @@ M_.get('/projects', needMember(), wrap(async (req, res) => res.json(await db.sel
 M_.post('/projects', needMember(), wrap(async (req, res) => {
   if ((await db.select('projects', { eq: { member_id: req.m.id } })).length >= 24) return fail(res, 400, 'You can have up to 24 projects');
   const p = V.project(req.body || {}, { admin: false, create: true });
-<<<<<<< HEAD
-  const r = await db.insert('projects', { ...p, member_id: req.m.id, featured: false });
-=======
   const review = (await getAccess()).review_required;
   const r = await db.insert('projects', { ...p, member_id: req.m.id, featured: false, status: review ? 'pending' : 'published', submitted_at: new Date().toISOString() });
->>>>>>> 5616128 (ai_chat_bot)
-  touch(); res.status(201).json(r);
+  touch(); res.status(201).json(await applyEmbed(r, req));
 }));
 const own = wrap(async (req, res, next) => {
   const p = await db.select('projects', { eq: { id: req.params.id }, single: true });
@@ -730,21 +794,15 @@ const own = wrap(async (req, res, next) => {
   next();
 });
 M_.patch('/projects/:id', needMember(), own, wrap(async (req, res) => {
-<<<<<<< HEAD
-  const rows = await db.update('projects', { id: req.params.id }, V.project(req.body || {}, { admin: false }));
-=======
   const review = (await getAccess()).review_required;
   // with review on, any change goes back to the admin before it is public again
   const rows = await db.update('projects', { id: req.params.id }, { ...V.project(req.body || {}, { admin: false }), ...(review ? { status: 'pending', review_note: '', submitted_at: new Date().toISOString() } : {}) });
->>>>>>> 5616128 (ai_chat_bot)
-  touch(); res.json(rows[0]);
+  touch(); res.json(await applyEmbed(rows[0], req));
 }));
 M_.delete('/projects/:id', needMember(), own, wrap(async (req, res) => { await db.remove('projects', { id: req.params.id }); touch(); res.json({ ok: true }); }));
 app.use('/api/me', M_);
 
 
-<<<<<<< HEAD
-=======
 
 // ---------- Google sign-in (members only; never grants access by itself) ----------
 app.get('/api/auth/config', (req, res) => res.json({ google: google.enabled }));
@@ -869,7 +927,6 @@ app.post('/api/chat/feedback', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
->>>>>>> 5616128 (ai_chat_bot)
 // ---------- API: events + registration (public list; registering needs an account or a member login) ----------
 const findMine = (regs, who) => regs.find((r) => (who.kind === 'user' ? r.user_id === who.id : r.member_id === who.id));
 app.get('/api/events', wrap(async (req, res) => {
@@ -952,9 +1009,6 @@ app.use((err, req, res, next) => {
 });
 
 // ---------- start-up ----------
-<<<<<<< HEAD
-const PORT = +env.PORT || 3000;
-=======
 // PORT comes from the Environment / Deploy tab. If it is NOT set, use the first free port from 3210 (3000 is usually taken by another app on the phone).
 const PORT_SET = env.PORT !== undefined && env.PORT !== '' && +env.PORT > 0;
 const PORTS = PORT_SET ? [+env.PORT] : Array.from({ length: 21 }, (_, i) => 3210 + i);
@@ -967,7 +1021,6 @@ function listen(i = 0) {
     });
   });
 }
->>>>>>> 5616128 (ai_chat_bot)
 const BACKUP_DIR = env.BACKUP_DIR === 'off' ? null : (env.BACKUP_DIR || path.join(db.dataDir, 'backups'));
 const BACKUP_KEEP = Math.max(1, +env.BACKUP_KEEP || 7);
 function runBackup(why) {
@@ -988,11 +1041,8 @@ async function prepare() {
     await db.insert('meta', { key: 'admin_hash', value: adminHash });
     console.log(`\n  ADMIN_PASSWORD is not set, so one was generated. SHOWN ONCE:\n    username: ${ADMIN_USER}\n    password: ${pw}\n  Set ADMIN_PASSWORD in the Environment to choose your own (it then replaces this one).\n`);
   }
-<<<<<<< HEAD
-=======
   // documents left half-indexed by a crash are marked failed so the admin can retry them
   db.sql.prepare("update kb_docs set status = 'failed', error = 'Indexing was interrupted. Try again.' where status = 'indexing'").run();
->>>>>>> 5616128 (ai_chat_bot)
   // first start on an empty database: load the default Geek Room content once (SEED_SAMPLE=off to skip)
   if (env.SEED_SAMPLE !== 'off' && !(await db.select('meta', { eq: { key: 'seeded' }, single: true }))) {
     const made = await seed(db);
@@ -1005,11 +1055,6 @@ async function prepare() {
   }
 }
 
-<<<<<<< HEAD
-prepare().then(() => {
-  const server = app.listen(PORT, '0.0.0.0', () => console.log(`\n  Geek Room listening on 0.0.0.0:${PORT}  (health: /health, admin: /admin)\n`));
-  server.on('error', (e) => die(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use` : e.message));
-=======
 // housekeeping: chat logs follow the retention period the admin chose; the audit trail is kept for a year
 async function housekeeping() {
   try {
@@ -1017,6 +1062,11 @@ async function housekeeping() {
     db.sql.prepare('delete from chat_logs where created_at < ?').run(new Date(Date.now() - ai.retention_days * 86400000).toISOString());
     db.sql.prepare('delete from unanswered where resolved = 1 and last_seen < ?').run(new Date(Date.now() - 90 * 86400000).toISOString());
     await audit.purge(365);
+    // re-check live previews every few hours: a site can start or stop allowing itself to be framed
+    const stale = db.sql.prepare('select * from projects where live_preview = 1 and (embed_ok = 0 or embed_checked is null or embed_checked < ?)').all(new Date(Date.now() - 6 * 3600000).toISOString());
+    let changed = false;
+    for (const p of stale) { const was = p.embed_ok; const r = await applyEmbed(p, null); if (!!r.embed_ok !== !!was) changed = true; }
+    if (changed) touch();
   } catch (e) { console.error('[housekeeping]', e.message); }
 }
 
@@ -1026,7 +1076,6 @@ prepare().then(listen).then((server) => {
   housekeeping(); setInterval(() => { housekeeping(); siteKb.sync(); }, 3600000).unref(); // the hourly sync moves finished events from "upcoming" to "past"
   if (google.enabled) console.log('[auth] Google sign-in is on'); else console.log('[auth] Google sign-in is off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to turn it on)');
   console.log(`\n  Geek Room listening on 0.0.0.0:${port}  (health: /health, admin: /admin)${PORT_SET ? '' : '\n  PORT was not set, so port ' + port + ' was chosen. Set PORT=' + port + ' in the project Environment so the tunnel and health check can find it.'}\n`);
->>>>>>> 5616128 (ai_chat_bot)
 
   // one consistent database copy per day (BACKUP_TIME=HH:MM local time, default 03:00; BACKUP_DIR=off disables)
   if (BACKUP_DIR) {
